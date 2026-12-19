@@ -24,11 +24,11 @@
   .loading { display: flex; align-items: center; gap: 2vw; font-size: 3.5vh; color: #6b7e93; }
   .loading::before { content: ''; width: 4vh; height: 4vh; border: .5vh solid #24405e; border-top-color: #8cc4ff; border-radius: 50%; animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  #status { position: fixed; bottom: 8vh; right: 2vw; font-size: 1.8vh; color: #4d5f73; }
+  #status { position: fixed; bottom: 9.5vh; right: 2vw; font-size: 1.8vh; color: #4d5f73; }
   /* news ticker: the channel 4 headlines rolling right to left */
-  #ticker { margin: 0 -5vw; height: 6.5vh; display: flex; align-items: center; background: #16212e; border-top: .3vh solid #24405e; overflow: hidden; }
-  #ticker b { flex: none; align-self: stretch; display: flex; align-items: center; padding: 0 2vw; background: #24405e; font-size: 2.8vh; letter-spacing: .1em; z-index: 1; }
-  #tape { display: flex; white-space: nowrap; font-size: 3.2vh; will-change: transform; animation: roll linear infinite; }
+  #ticker { margin: 0 -5vw; height: 8vh; display: flex; align-items: center; background: #16212e; border-top: .3vh solid #24405e; overflow: hidden; }
+  #ticker b { flex: none; align-self: stretch; display: flex; align-items: center; padding: 0 2vw; background: #24405e; font-size: 3.4vh; letter-spacing: .1em; z-index: 1; }
+  #tape { display: flex; white-space: nowrap; font-size: 4vh; will-change: transform; animation: roll linear infinite; }
   #tape span { padding-right: 4vw; } #tape i { font-style: normal; color: #8cc4ff; margin-right: 1vw; } #tape i.fatto { color: #ff9a8a; }
   @keyframes roll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 </style>
