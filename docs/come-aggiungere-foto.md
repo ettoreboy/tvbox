@@ -20,6 +20,7 @@ Rendi l'album un **album live**: nell'app Google Foto crea l'album con **Selezio
 |-------|---------|
 | **1** | Foto |
 | **2** | Meteo |
+| **3** | Casa (termostati, porta; da Home Assistant) |
 | **◀ / ▶** (sulle foto) | Foto precedente / successiva |
 | **Canale su / giù** | Cambia canale |
 

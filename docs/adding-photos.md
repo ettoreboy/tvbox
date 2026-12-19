@@ -20,6 +20,7 @@ Make the album a **live album**: in the Google Photos app, create the album with
 |-----|--------------|
 | **1** | Photos |
 | **2** | Weather |
+| **3** | Home (thermostats, door; from Home Assistant) |
 | **◀ / ▶** (on photos) | Previous / next photo |
 | **Channel up / down** | Switch between channels |
 

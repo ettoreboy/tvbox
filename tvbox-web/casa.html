@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="it" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<title>tvcasa</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0e1621; color: #e8eef5; overflow: hidden; cursor: none;
+    font-family: system-ui, "Noto Sans", sans-serif; }
+  body { display: grid; grid-template-rows: auto 1fr; padding: 3vh 5vw 5vh; box-sizing: border-box; gap: 4vh; height: 100vh; }
+  header { display: flex; justify-content: space-between; align-items: baseline; }
+  h1 { margin: 0; font-size: 8vh; font-weight: 300; }
+  #clock { font-size: 5vh; color: #9fb3c8; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(26vw, 1fr)); gap: 2.5vh 2vw; align-content: start; }
+  .card { background: #16212e; border-radius: 2.5vh; padding: 3vh 2.5vw; display: flex; flex-direction: column; gap: 1vh; }
+  .card .name { font-size: 3.2vh; color: #9fb3c8; }
+  .card .val { font-size: 9vh; font-weight: 200; line-height: 1.05; }
+  .card .sub { font-size: 3vh; color: #c9d6e3; }
+  .card.alert { background: #4a1d22; } .card.alert .val { color: #ff8a8a; }
+  .card.on { background: #2a2a16; } .card.on .val { color: #ffd76a; }
+  .card.down { opacity: .45; }
+  .heat { color: #ffb067; }
+  #empty { font-size: 3.5vh; color: #6b7e93; }
+  #status { position: fixed; bottom: 1.5vh; right: 2vw; font-size: 1.8vh; color: #4d5f73; }
+</style>
+</head>
+<body>
+<header><h1>Casa</h1><div id="clock"></div></header>
+<main id="grid"></main>
+<div id="status"></div>
+<script>
+const $ = id => document.getElementById(id);
+const num = (n, d = 1) => (n == null || n === '' || isNaN(n)) ? (n ?? '—')
+  : Number(n).toLocaleString('it-IT', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+function card(i) {
+  if (i.down) return `<div class="card down"><span class="name">${i.name}</span><span class="val">—</span><span class="sub">non disponibile</span></div>`;
+  switch (i.kind) {
+    case 'thermostat': {
+      const sub = i.off ? 'spento' : `obiettivo ${num(i.target)}°${i.heating ? ' · <span class="heat">🔥 riscalda</span>' : ''}`;
+      return `<div class="card"><span class="name">🌡️ ${i.name}</span><span class="val">${num(i.temp)}°</span><span class="sub">${sub}</span></div>`;
+    }
+    case 'door':
+      return `<div class="card${i.open ? ' alert' : ''}"><span class="name">🚪 ${i.name}</span><span class="val">${i.open ? 'Aperta' : 'Chiusa'}</span></div>`;
+    case 'sensor': {
+      const v = isNaN(i.value) ? i.value : num(i.value, i.unit === '%' ? 0 : 1);
+      return `<div class="card"><span class="name">${i.name}</span><span class="val">${v}<small>${i.unit ? (i.unit === '%' ? '' : ' ') + i.unit : ''}</small></span></div>`;
+    }
+    case 'binary':
+      return `<div class="card${i.on ? ' on' : ''}"><span class="name">${i.name}</span><span class="val">${i.on ? 'Sì' : 'No'}</span></div>`;
+    case 'switch':
+      return `<div class="card${i.on ? ' on' : ''}"><span class="name">💡 ${i.name}</span><span class="val">${i.on ? 'Acceso' : 'Spento'}</span></div>`;
+  }
+  return '';
+}
+
+async function update() {
+  let d;
+  try { d = await (await fetch('/api/home')).json(); } catch (e) { return; } // server restarting: keep last view
+  $('grid').innerHTML = d.items.length ? d.items.map(card).join('')
+    : `<div id="empty">${d.error ? 'Home Assistant non raggiungibile' : 'Nessun dispositivo da mostrare'}</div>`;
+  $('status').textContent = 'Home Assistant · aggiornato alle '
+    + new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+}
+
+function tick() {
+  $('clock').textContent = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+}
+
+tick(); setInterval(tick, 10000);
+update(); setInterval(update, 30 * 1000);
+</script>
+</body>
+</html>

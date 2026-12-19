@@ -14,3 +14,7 @@
 # Channel 2: weather (Chromium page titled "tvweather", started on first key press)
 2=tvweather
 2_start=pgrep -f '^/usr/lib/chromium/chromium .*chromium-weather' >/dev/null || chromium --lang=it --ozone-platform=wayland --kiosk --no-first-run --noerrdialogs --disable-notifications --disable-features=Translate --password-store=basic --user-data-dir=/home/admin/.config/tvbox/chromium-weather "--app=http://127.0.0.1:8090/weather.html?lat=46.61&lon=11.16&place=Lana%2C%20Alto%20Adige"
+#
+# Channel 3: Casa, Home Assistant devices (Chromium page titled "tvcasa", started on first key press)
+3=tvcasa
+3_start=pgrep -f '^/usr/lib/chromium/chromium .*chromium-casa' >/dev/null || chromium --lang=it --ozone-platform=wayland --kiosk --no-first-run --noerrdialogs --disable-notifications --disable-features=Translate --password-store=basic --user-data-dir=/home/admin/.config/tvbox/chromium-casa --app=http://127.0.0.1:8090/casa.html

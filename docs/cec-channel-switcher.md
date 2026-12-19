@@ -1,6 +1,6 @@
 # CEC + HDMI channel switcher
 
-Use the **TV remote** (HDMI CEC) to switch between full-screen “channels” on the TV Box (1 = Google Photos slideshow, 2 = weather). You can use **number keys** (1, 2, 3, …) or **channel up / channel down** to rotate through the configured full-screen apps.
+Use the **TV remote** (HDMI CEC) to switch between full-screen “channels” on the TV Box (1 = Google Photos slideshow, 2 = weather, 3 = home). You can use **number keys** (1, 2, 3, …) or **channel up / channel down** to rotate through the configured full-screen apps.
 
 ## How it works
 
@@ -43,11 +43,12 @@ It is enabled by the install script and starts automatically after boot when the
   - `N_start=command` — optional: run this command if the window is not found (e.g. launch the app).
   - `N_left=command`, `N_right=command` — optional: run when left/right is pressed while channel N is active (e.g. `1_left=wtype -k Left` for previous photo).
 
-Channels 1 and 2 are written by `install-tvbox.sh`. Both are full-screen Chromium pages served by `tvbox-web` on the Pi; the switcher finds them by page title:
+Channels 1, 2 and 3 are written by `install-tvbox.sh`. Both are full-screen Chromium pages served by `tvbox-web` on the Pi; the switcher finds them by page title:
 
 ```
 1=tvphotos      # Google Photos slideshow (1_left / 1_right = previous / next photo)
 2=tvweather     # weather (Open-Meteo)
+3=tvcasa        # home devices from Home Assistant
 ```
 
 Add more channels by editing `~/.config/tvbox/channel-config` by hand (`N=`, `N_start=`).

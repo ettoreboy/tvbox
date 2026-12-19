@@ -85,20 +85,42 @@ def photos() -> list[str]:
     return state["photos"]  # never swap a good list for an empty one
 
 
-def pick_home(states: list[dict]) -> list[dict]:
-    """Thermostats and door/window sensors, in the small shape the weather page needs."""
+KIND_ORDER = ("thermostat", "door", "sensor", "binary", "switch")
+
+
+def pick_home(states: list[dict], labelled: set[str] | None = None) -> list[dict]:
+    """Devices for the TV, in the small shape the pages need.
+    Without a 'tvbox' label in Home Assistant: every thermostat and door/window sensor.
+    With it: exactly the labelled entities (thermostats, doors, sensors, lights/switches)."""
     items = []
     for s in states:
-        domain, a, state = s["entity_id"].split(".")[0], s.get("attributes", {}), s.get("state")
-        down = state in ("unavailable", "unknown")
+        eid = s["entity_id"]
+        if labelled and eid not in labelled:
+            continue
+        domain, a, state = eid.split(".")[0], s.get("attributes", {}), s.get("state")
+        base = {"name": a.get("friendly_name", eid), "down": state in ("unavailable", "unknown")}
         if domain == "climate":
-            items.append({"kind": "thermostat", "name": a.get("friendly_name", s["entity_id"]), "down": down,
-                          "temp": a.get("current_temperature"), "target": a.get("temperature"),
-                          "heating": a.get("hvac_action") == "heating", "off": state == "off"})
+            items.append(base | {"kind": "thermostat", "temp": a.get("current_temperature"), "target": a.get("temperature"),
+                                 "heating": a.get("hvac_action") == "heating", "off": state == "off"})
         elif domain == "binary_sensor" and a.get("device_class") in DOOR_CLASSES:
-            items.append({"kind": "door", "name": a.get("friendly_name", s["entity_id"]), "down": down,
-                          "open": state == "on"})
-    return sorted(items, key=lambda i: (i["kind"] != "thermostat", i["name"]))
+            items.append(base | {"kind": "door", "open": state == "on"})
+        elif not labelled:
+            continue  # auto mode: thermostats and doors only
+        elif domain == "sensor":
+            items.append(base | {"kind": "sensor", "value": state, "unit": a.get("unit_of_measurement", ""),
+                                 "class": a.get("device_class")})
+        elif domain == "binary_sensor":
+            items.append(base | {"kind": "binary", "on": state == "on", "class": a.get("device_class")})
+        elif domain in ("light", "switch", "fan", "input_boolean"):
+            items.append(base | {"kind": "switch", "on": state == "on"})
+    return sorted(items, key=lambda i: (KIND_ORDER.index(i["kind"]), i["name"]))
+
+
+def ha(path: str, token: str, body: dict | None = None):
+    req = urllib.request.Request(f"{HA_URL}{path}", headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                                 data=json.dumps(body).encode() if body else None)
+    with urllib.request.urlopen(req, timeout=5) as r:
+        return json.load(r)
 
 
 def home() -> dict:
@@ -108,10 +130,12 @@ def home() -> dict:
             token = f.read().strip()
     except OSError:
         return {"items": [], "error": "no Home Assistant token"}
-    req = urllib.request.Request(f"{HA_URL}/api/states", headers={"Authorization": f"Bearer {token}"})
     try:
-        with urllib.request.urlopen(req, timeout=5) as r:
-            return {"items": pick_home(json.load(r))}
+        labelled = set(ha("/api/template", token, {"template": "{{ label_entities('tvbox') | list | tojson }}"}))
+    except Exception:  # no such label yet, or older HA: fall back to auto mode
+        labelled = set()
+    try:
+        return {"items": pick_home(ha("/api/states", token), labelled)}
     except Exception as e:  # HA restarting, token revoked
         return {"items": [], "error": str(e)}
 
@@ -156,6 +180,11 @@ def selftest() -> None:
     got = pick_home(states)
     assert [i["name"] for i in got] == ["Camera", "Soggiorno", "Porta"], got
     assert got[0]["down"] and got[1]["heating"] and got[1]["temp"] == 20.5 and got[2]["open"], got
+    states += [{"entity_id": "sensor.umidita", "state": "55", "attributes": {"friendly_name": "Umidità", "unit_of_measurement": "%"}},
+               {"entity_id": "light.salotto", "state": "on", "attributes": {"friendly_name": "Luce"}}]
+    got = pick_home(states, {"climate.soggiorno", "sensor.umidita", "light.salotto", "binary_sensor.motion"})
+    assert [i["kind"] for i in got] == ["thermostat", "sensor", "binary", "switch"], got
+    assert got[1]["value"] == "55" and got[1]["unit"] == "%" and got[3]["on"], got
     print("selftest ok")
 
 

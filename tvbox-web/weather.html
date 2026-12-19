@@ -134,7 +134,8 @@ const one = n => (n == null ? '—' : Number(n).toLocaleString('it-IT', { minimu
 async function updateHome() {
   let d;
   try { d = await (await fetch('/api/home')).json(); } catch (e) { return; } // server restarting: keep last view
-  $('home').innerHTML = d.items.length ? '<h2>Casa</h2>' + d.items.map(i => {
+  const items = d.items.filter(i => i.kind === 'thermostat' || i.kind === 'door'); // summary; channel 3 has the rest
+  $('home').innerHTML = items.length ? '<h2>Casa</h2>' + items.map(i => {
     if (i.down) return `<div class="dev"><span class="name">${i.name}</span><span class="sub">non disponibile</span></div>`;
     if (i.kind === 'door') return `<div class="dev${i.open ? ' alert' : ''}"><span class="name">${i.name}</span>`
       + `<span class="val">${i.open ? 'Aperta' : 'Chiusa'}</span></div>`;
