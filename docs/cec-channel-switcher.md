@@ -40,6 +40,7 @@ It is enabled by the install script and starts automatically on boot.
   - `N=app_id` — channel N (1, 2, 3, …) focuses the window with this app_id (or title).
   - `N_start=command` — optional: run this command if the window is not found (e.g. launch the app).
   - `N_left`, `N_right`, `N_up`, `N_down`, `N_select` (OK), `N_back` `=command` — optional: run when that key is pressed while channel N is active (e.g. `1_left=wtype -k Left` for previous photo, `4_select=wtype -k Return` to open a headline).
+  - `rotate=N` — show the next channel every N seconds when nobody uses the remote; any key pauses it for 5 minutes. `0` turns it off. `install-tvbox.sh` sets `rotate=60`.
 
 Channels 1 to 4 are written by `install-tvbox.sh`. All are full-screen Chromium pages served by `tvbox-web` on the Pi; the switcher finds them by page title:
 
