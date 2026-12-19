@@ -37,7 +37,7 @@ function card(i) {
   if (i.down) return `<div class="card down"><span class="name">${i.name}</span><span class="val">—</span><span class="sub">non disponibile</span></div>`;
   switch (i.kind) {
     case 'thermostat': {
-      const sub = i.off ? 'spento' : `obiettivo ${num(i.target)}°${i.heating ? ' · <span class="heat">🔥 acceso</span>' : ''}`;
+      const sub = i.off ? 'spento' : `obiettivo ${num(i.target)}°${i.heating ? ' · <span class="heat">🔥 riscalda</span>' : ''}`;
       return `<div class="card"><span class="name">🌡️ ${i.name}</span><span class="val">${num(i.temp)}°</span><span class="sub">${sub}</span></div>`;
     }
     case 'door':
