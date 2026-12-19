@@ -224,9 +224,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         body = json.dumps(data).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
-        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
+
+    def end_headers(self):
+        # pages and the splash change on deploy/change-splash: revalidate every time (localhost, cheap)
+        self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
 
     def log_message(self, *args):
         pass  # keep the journal quiet; album changes are logged above

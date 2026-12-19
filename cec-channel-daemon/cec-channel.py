@@ -119,7 +119,7 @@ def parse_key_line(line: str) -> str | None:
         return "down"
     if "key pressed: select" in line:
         return "select"
-    if "key pressed: exit" in line or "key pressed: backward" in line:
+    if "key pressed: exit" in line or "key pressed: backward" in line or "key pressed: return" in line:  # Samsung: "return (Samsung)"
         return "back"
 
     # Digits 0-9 (cec-client format: "key pressed: 2 (22, 0)" or "key pressed: 1 (21)")
@@ -245,6 +245,7 @@ def selftest() -> None:
     global CONFIG_FILE
     assert parse_key_line("TRAFFIC: [ 1] key pressed: select (0) current(ff)") == "select"
     assert parse_key_line("key pressed: exit (d) current(ff)") == "back"
+    assert parse_key_line("DEBUG: [ 1] key pressed: return (Samsung) (91) current(ff) duration(500)") == "back"
     assert parse_key_line("key pressed: channel up (30)") == "channelup"
     assert parse_key_line("key pressed: 4 (24)") == "4"
     with tempfile.NamedTemporaryFile("w", suffix=".cfg", delete=False) as f:

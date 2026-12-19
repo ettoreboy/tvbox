@@ -131,7 +131,7 @@ async function update() {
 const one = n => (n == null ? '—' : Number(n).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 async function updateHome() {
   let d;
-  try { d = await (await fetch('/api/home')).json(); } catch (e) { return; } // server restarting: keep last view
+  try { d = await (await fetch('/api/home')).json(); } catch (e) { setTimeout(updateHome, 10000); return; } // server restarting: keep last view
   const items = d.items.filter(i => i.kind === 'thermostat' || i.class === 'temperature'); // summary; doors and the rest on channel 3
   $('home').innerHTML = items.length ? '<h2>Casa</h2>' + items.map(i => {
     if (i.down) return `<div class="dev"><span class="name">${i.name}</span><span class="sub">non disponibile</span></div>`;
@@ -139,10 +139,11 @@ async function updateHome() {
     const sub = i.off ? 'spento' : `→ ${one(i.target)}°${i.heating ? ' <span class="heat">🔥</span>' : ''}`;
     return `<div class="dev"><span class="name">${i.name}</span><span class="val">${one(i.temp)}°</span><span class="sub">${sub}</span></div>`;
   }).join('') : '';
+  setTimeout(updateHome, items.length ? 60 * 1000 : 10 * 1000); // Home Assistant still starting after a reboot: ask again soon
 }
 
 tick(); setInterval(tick, 10000);
-updateHome(); setInterval(updateHome, 60 * 1000);
+updateHome();
 update(); setInterval(update, 15 * 60 * 1000);
 </script>
 </body>

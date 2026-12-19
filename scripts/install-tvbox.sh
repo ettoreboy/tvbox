@@ -84,7 +84,8 @@ USER_ENV="export XDG_RUNTIME_DIR=/run/user/${PI_UID} WAYLAND_DISPLAY=wayland-0"
 
 # Both channels: separate Chromium instances (own profile) so each has its own window.
 # The page <title> (tvphotos / tvweather) is what the CEC switcher focuses.
-CHROME="chromium --lang=it --ozone-platform=wayland --kiosk --no-first-run --noerrdialogs --disable-notifications --disable-features=Translate --password-store=basic --check-for-update-interval=31536000"
+# --force-dark-mode: a new window is dark grey, not white, until its page paints (the pages set their own colors).
+CHROME="chromium --lang=it --ozone-platform=wayland --kiosk --no-first-run --noerrdialogs --disable-notifications --disable-features=Translate --password-store=basic --force-dark-mode --check-for-update-interval=31536000"
 PLACE_Q=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$PLACE")
 CH1_CMD="${CHROME} --user-data-dir=${HOME_PI}/.config/tvbox/chromium-photos --app=http://127.0.0.1:8090/photos.html"
 CH3_CMD="${CHROME} --user-data-dir=${HOME_PI}/.config/tvbox/chromium-casa --app=http://127.0.0.1:8090/casa.html"
@@ -99,7 +100,7 @@ ExecStart=-/sbin/agetty --autologin '"${RASP_USER}"' --noclear %I 38400 linux" |
 
 echo ""
 echo "2. Installing packages (labwc, LightDM, Chromium, emoji font)..."
-run_remote 'sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xwayland labwc lightdm wlr-randr swaybg chromium fonts-noto-color-emoji >/dev/null && echo "   ok"'
+run_remote 'sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xwayland labwc lightdm wlr-randr swaybg wtype chromium fonts-noto-color-emoji >/dev/null && echo "   ok"'
 
 echo ""
 echo "3. Nightly apt auto-updates (3:00 AM)..."
@@ -142,10 +143,15 @@ printf '%s\n' "1=tvphotos" "1_start=$(running photos) ${CH1_CMD}" "1_left=wtype 
 echo ""
 echo "6. labwc session: window rules + autostart (splash image, then channel 1)..."
 # The boot splash image stays as the background until Chromium paints, so the stock desktop never shows.
-printf '%s\n' "swaybg -i /usr/share/plymouth/themes/pix/splash.png -m center -c 000000 &" "${CH1_CMD} &" | run_remote "cat > ${HOME_PI}/.config/labwc/autostart"
+# wtype presses the HideCursor keybind below: no mouse on a TV box, so labwc's pointer never comes back.
+printf '%s\n' "wtype -M logo -M alt -k h -m alt -m logo &" "swaybg -i /usr/share/plymouth/themes/pix/splash.png -m center -c 000000 &" "${CH1_CMD} &" | run_remote "cat > ${HOME_PI}/.config/labwc/autostart"
 # Raspberry Pi OS's labwc-pi wrapper sets this; plain labwc (step 7) needs it from the environment file.
 run_remote "grep -qs '^WLR_DRM_FORCE_LIBLIFTOFF=' ${HOME_PI}/.config/labwc/environment || echo 'WLR_DRM_FORCE_LIBLIFTOFF=1' >> ${HOME_PI}/.config/labwc/environment"
 run_remote "cat > ${HOME_PI}/.config/labwc/rc.xml << 'RCEOF'
+<labwc_config>
+<keyboard>
+    <keybind key=\"W-A-h\"><action name=\"HideCursor\"/></keybind>
+</keyboard>
 <windowRules>
     <windowRule identifier=\"*\" serverDecoration=\"no\" />
     <windowRule identifier=\"*\">
@@ -160,6 +166,7 @@ run_remote "cat > ${HOME_PI}/.config/labwc/rc.xml << 'RCEOF'
       <action name=\"ToggleLayerBelow\"/>
     </windowRule>
 </windowRules>
+</labwc_config>
 RCEOF"
 
 echo ""
