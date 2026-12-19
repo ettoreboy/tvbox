@@ -112,6 +112,20 @@ Persistent journal, Wi-Fi power-save off, network watchdog, fake-hwclock. Idempo
 | **Pages** | `tvbox-web` on `127.0.0.1:8090` (Pi only, not exposed on the network) |
 | **Home Assistant** | `http://<RASP_HOST>:8123` (config in `~/homeassistant`) |
 
+## Everyday commands
+
+`./tvbox` runs the common jobs from your computer (settings from `.env`):
+
+```bash
+./tvbox status            # health, services, Wi-Fi, open channels
+./tvbox screen            # screenshot of the TV -> tvbox-screen.png
+./tvbox channel 2         # show a channel; ./tvbox key ok|back|up|down|left|right
+./tvbox logs cec -f       # logs: web, cec, ha, session
+./tvbox restart tv        # or web, cec, ha; ./tvbox reboot
+./tvbox deploy            # install the current repo on the Pi
+./tvbox help
+```
+
 **Docs for end users:**
 - **Adding photos:** [English](docs/adding-photos.md) · [Italiano](docs/come-aggiungere-foto.md)
 - **How it works:** [English](docs/how-it-works.md) · [Italiano](docs/come-funziona.md)

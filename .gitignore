@@ -5,3 +5,4 @@ __pycache__
 
 # Pi-hole backups (large, machine-specific)
 pihole-backup/
+tvbox-screen.png
