@@ -7,7 +7,7 @@
 <style>
   html, body { margin: 0; height: 100%; background: #0e1621; color: #e8eef5; overflow: hidden; cursor: none;
     font-family: system-ui, "Noto Sans", sans-serif; }
-  body { display: grid; grid-template-rows: auto 1fr; padding: 3vh 5vw 5vh; box-sizing: border-box; gap: 4vh; height: 100vh; }
+  body { display: grid; grid-template-rows: auto 1fr auto; padding: 3vh 5vw 0; box-sizing: border-box; gap: 4vh; height: 100vh; }
   header { display: flex; justify-content: space-between; align-items: baseline; }
   h1 { margin: 0; font-size: 8vh; font-weight: 300; }
   #clock { font-size: 5vh; color: #9fb3c8; }
@@ -21,13 +21,23 @@
   .card.down { opacity: .45; }
   .heat { color: #ffb067; }
   #empty { font-size: 3.5vh; color: #6b7e93; }
-  #status { position: fixed; bottom: 1.5vh; right: 2vw; font-size: 1.8vh; color: #4d5f73; }
+  .loading { display: flex; align-items: center; gap: 2vw; font-size: 3.5vh; color: #6b7e93; }
+  .loading::before { content: ''; width: 4vh; height: 4vh; border: .5vh solid #24405e; border-top-color: #8cc4ff; border-radius: 50%; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #status { position: fixed; bottom: 8vh; right: 2vw; font-size: 1.8vh; color: #4d5f73; }
+  /* news ticker: the channel 4 headlines rolling right to left */
+  #ticker { margin: 0 -5vw; height: 6.5vh; display: flex; align-items: center; background: #16212e; border-top: .3vh solid #24405e; overflow: hidden; }
+  #ticker b { flex: none; align-self: stretch; display: flex; align-items: center; padding: 0 2vw; background: #24405e; font-size: 2.8vh; letter-spacing: .1em; z-index: 1; }
+  #tape { display: flex; white-space: nowrap; font-size: 3.2vh; will-change: transform; animation: roll linear infinite; }
+  #tape span { padding-right: 4vw; } #tape i { font-style: normal; color: #8cc4ff; margin-right: 1vw; } #tape i.fatto { color: #ff9a8a; }
+  @keyframes roll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 </style>
 </head>
 <body>
 <header><h1>Casa</h1><div id="clock"></div></header>
-<main id="grid"></main>
+<main id="grid"><div class="loading">Caricamento dispositivi…</div></main>
 <div id="status"></div>
+<footer id="ticker"><b>NOTIZIE</b><div id="tape"></div></footer>
 <script>
 const $ = id => document.getElementById(id);
 const num = (n, d = 1) => (n == null || n === '' || isNaN(n)) ? (n ?? '—')
@@ -67,8 +77,32 @@ function tick() {
   $('clock').textContent = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 }
 
+// Ticker: newest headlines from /api/news, the tape twice so the loop is seamless.
+// New headlines wait for the end of a loop, so the tape never jumps.
+const tape = $('tape'); let pending = null;
+function fill(list) {
+  tape.replaceChildren();
+  for (let k = 0; k < 2; k++) for (const h of list) {
+    const span = document.createElement('span'), src = document.createElement('i');
+    src.textContent = h.src; if (h.src.startsWith('Il Fatto')) src.className = 'fatto';
+    span.append(src, `${new Date(h.time * 1000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} · ${h.title}`);
+    tape.append(span);
+  }
+  tape.style.animationDuration = `${tape.scrollWidth / 2 / (innerWidth / 12)}s`; // ~12 s to cross the screen
+}
+tape.addEventListener('animationiteration', () => { if (pending) { fill(pending); pending = null; } });
+async function news() {
+  let d;
+  try { d = await (await fetch('/api/news')).json(); } catch (e) { setTimeout(news, 30000); return; }
+  const list = d.sources.flatMap(s => s.items.map(i => ({ ...i, src: s.name }))).sort((a, b) => b.time - a.time).slice(0, 12);
+  $('ticker').style.display = list.length ? '' : 'none';
+  if (!tape.childElementCount) fill(list); else pending = list;
+  setTimeout(news, 10 * 60 * 1000);
+}
+
 tick(); setInterval(tick, 10000);
 update(); setInterval(update, 30 * 1000);
+news();
 </script>
 </body>
 </html>

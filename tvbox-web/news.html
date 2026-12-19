@@ -37,11 +37,14 @@
   #d-title { margin: 1.5vh 0 3vh; font-size: 4.6vh; font-weight: 500; line-height: 1.2; }
   #d-body p { margin: 0 0 2vh; font-size: 3.2vh; line-height: 1.45; color: #c9d6e3; }
   #status { position: fixed; bottom: 1.5vh; right: 2vw; font-size: 1.8vh; color: #4d5f73; }
+  .loading { display: flex; align-items: center; gap: 2vw; font-size: 3.5vh; color: #6b7e93; }
+  .loading::before { content: ''; width: 4vh; height: 4vh; border: .5vh solid #24405e; border-top-color: #8cc4ff; border-radius: 50%; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 </style>
 </head>
 <body>
 <header><h1>Notizie</h1><div id="now"><span id="date"></span><span id="clock"></span></div></header>
-<main id="list"></main>
+<main id="list"><div class="loading">Caricamento notizie…</div></main>
 <div id="detail"><div id="d-meta"></div><h3 id="d-title"></h3><div id="d-body"></div></div>
 <div id="status"></div>
 <script>
@@ -67,7 +70,11 @@ let data = null, items = [], sel = -1, lastKey = 0;
 const busy = () => Date.now() - lastKey < 120000;  // remote used in the last 2 min: don't re-render under the viewer
 
 async function update() {
-  try { data = await (await fetch('/api/news')).json(); } catch (e) { setTimeout(update, 30000); return; } // server restarting: keep last view, retry soon
+  if (data && !busy()) $('status').textContent = 'aggiornamento…';
+  try { data = await (await fetch('/api/news')).json(); } catch (e) { // server restarting: keep last view, retry soon
+    if (!data) $('list').replaceChildren(el('div', 'Notizie non raggiungibili · nuovo tentativo tra poco', 'loading'));
+    setTimeout(update, 30000); return;
+  }
   if (!busy()) render();
 }
 
