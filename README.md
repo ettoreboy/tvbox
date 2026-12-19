@@ -88,6 +88,13 @@ Use the TV remote (HDMI CEC) to switch “channels”: number keys 1, 2, … or 
 **6. (Optional) Custom boot splash**  
 Put a PNG in `splash/splash.png` (e.g. 1920×1080), then run `./scripts/change-splash.sh`. Reboot the Pi to see it.
 
+**7. (Optional) Harden for unattended use**  
+Persistent journal, Wi-Fi power-save off, network watchdog, fake-hwclock, FileBrowser update + scope locked to `/Pictures`. Idempotent; see `--help` for flags:
+
+```bash
+./scripts/harden-tvbox.sh
+```
+
 ## After installation
 
 | What | URL or address |
