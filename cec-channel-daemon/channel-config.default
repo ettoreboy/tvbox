@@ -3,6 +3,8 @@
 # Format: N=window id (Wayland app_id or window title), optional N_start=command to run if no window.
 # Context keys: N_left, N_right, N_up, N_down, N_select (OK), N_back = cmd, run when channel N is active.
 # Remote: number keys 1–9 jump to channel; channel up/down rotate through these; arrows/OK/back go to the page.
+# rotate=N: show the next channel every N seconds when nobody uses the remote (a key pauses it 5 min; 0 = off).
+rotate=60
 #
 # Channel 1: Google Photos slideshow (Chromium page titled "tvphotos", started by labwc autostart)
 1=tvphotos

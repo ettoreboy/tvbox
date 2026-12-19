@@ -17,7 +17,7 @@ Quattro "canali" a schermo intero, cambiati con il telecomando della TV (HDMI CE
 | **tvbox-web** (`127.0.0.1:8090`, raggiungibile solo dal Pi stesso) | Serve le pagine, scarica i titoli delle notizie e legge l'elenco delle foto dell'album ogni 30 minuti. Tiene l'ultimo elenco valido, così un calo del Wi-Fi o un riavvio senza internet non lasciano la TV nera. |
 | **Chromium** (finestre kiosk) | Mostra le pagine a schermo intero. Il canale 1 parte all'accensione, i canali 2, 3 e 4 alla prima pressione del loro tasto. |
 | **Home Assistant** (facoltativo, `:8123`) | Legge termostati e sensore porta dal Sonoff Zigbee Bridge (account eWeLink). La pagina meteo li mostra nel riquadro *Casa*. I nuovi dispositivi si aggiungono dalla sua interfaccia web. |
-| **cec-channel** | Ascolta il telecomando e porta in primo piano la finestra giusta. |
+| **cec-channel** | Ascolta il telecomando e porta in primo piano la finestra giusta. Passa al canale successivo ogni minuto; qualsiasi tasto del telecomando lo ferma per 5 minuti. |
 | **Aggiornamenti notturni** (ore 3:00) | `apt` update e upgrade. |
 
 ## Dove sono le foto

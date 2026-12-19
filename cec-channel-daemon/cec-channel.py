@@ -21,18 +21,21 @@ def log(msg: str) -> None:
 
 
 CONTEXT_KEYS = ("left", "right", "up", "down", "select", "back")
+ROTATE_PAUSE = 5 * 60  # after a remote key, the TV stays on its channel this long before rotating again
 
 
-def load_config() -> tuple[dict, dict, dict, int]:
-    """Load channel-config. Returns (channel_app, channel_start, channel_keys, max_channel);
-    channel_keys[N][key] = command for N_left/N_right/N_up/N_down/N_select/N_back."""
+def load_config() -> tuple[dict, dict, dict, int, int]:
+    """Load channel-config. Returns (channel_app, channel_start, channel_keys, max_channel, rotate);
+    channel_keys[N][key] = command for N_left/N_right/N_up/N_down/N_select/N_back;
+    rotate = seconds per channel when nobody uses the remote (rotate=N, 0 = off)."""
     channel_app = {}
     channel_start = {}
     channel_keys = {}
     max_channel = 0
+    rotate = 0
 
     if not os.path.isfile(CONFIG_FILE):
-        return channel_app, channel_start, channel_keys, max_channel
+        return channel_app, channel_start, channel_keys, max_channel, rotate
 
     with open(CONFIG_FILE) as f:
         for raw in f:
@@ -51,11 +54,13 @@ def load_config() -> tuple[dict, dict, dict, int]:
                 channel_start[m.group(1)] = val
             elif m := re.match(rf"^(\d+)_({'|'.join(CONTEXT_KEYS)})$", key):
                 channel_keys.setdefault(m.group(1), {})[m.group(2)] = val
+            elif key == "rotate" and val.isdigit():
+                rotate = int(val)
 
     if max_channel == 0 and "1" in channel_app:
         max_channel = 1
 
-    return channel_app, channel_start, channel_keys, max_channel
+    return channel_app, channel_start, channel_keys, max_channel, rotate
 
 
 def focus_channel(
@@ -133,12 +138,12 @@ def parse_key_line(line: str) -> str | None:
 def main() -> None:
     log(f"started (parser {CEC_PARSER_VERSION})")
 
-    channel_app, channel_start, channel_keys, max_channel = load_config()
+    channel_app, channel_start, channel_keys, max_channel, rotate = load_config()
     if max_channel == 0:
         print(f"error: no channels in {CONFIG_FILE}", file=sys.stderr)
         sys.exit(1)
 
-    current_channel = "1"
+    state = {"channel": "1", "last_key": 0.0}  # shared with the rotation thread
     osd_name = os.environ.get("CEC_OSD_NAME") or (os.uname().nodename if hasattr(os, "uname") else "tvbox")
     osd_name = (osd_name or "tvbox")[:14]
 
@@ -151,8 +156,11 @@ def main() -> None:
         print("error: cec-client not found", file=sys.stderr)
         sys.exit(1)
 
+    if rotate and max_channel > 1:
+        log(f"rotating channels every {rotate}s (paused {ROTATE_PAUSE // 60} min after a remote key)")
+        threading.Thread(target=rotate_channels, args=(rotate, state, max_channel, channel_app, channel_start), daemon=True).start()
+
     last_key = None
-    last_key_time = 0.0
 
     while True:
         proc = None
@@ -176,15 +184,15 @@ def main() -> None:
                 key = parse_key_line(line)
                 if key:
                     now = time.time()
-                    if key == last_key and (now - last_key_time) < 0.5:
+                    if key == last_key and (now - state["last_key"]) < 0.5:
                         continue  # debounce duplicate key presses
 
                     last_key = key
-                    last_key_time = now
+                    state["last_key"] = now
                     log(f"key: {key}")
-                    current_channel = on_key(
+                    state["channel"] = on_key(
                         key,
-                        current_channel,
+                        state["channel"],
                         max_channel,
                         channel_app,
                         channel_start,
@@ -205,6 +213,17 @@ def main() -> None:
 
         log("cec-client exited, retry in 15s")
         time.sleep(15)
+
+
+def rotate_channels(every: int, state: dict, max_channel: int, channel_app: dict, channel_start: dict) -> None:
+    """Show the next channel every `every` seconds, unless the remote was used in the last ROTATE_PAUSE."""
+    while True:
+        time.sleep(every)
+        if time.time() - state["last_key"] < ROTATE_PAUSE:
+            continue
+        nxt = str(int(state["channel"]) % max_channel + 1)
+        focus_channel(nxt, channel_app, channel_start)
+        state["channel"] = nxt
 
 
 def on_key(
@@ -249,10 +268,11 @@ def selftest() -> None:
     assert parse_key_line("key pressed: channel up (30)") == "channelup"
     assert parse_key_line("key pressed: 4 (24)") == "4"
     with tempfile.NamedTemporaryFile("w", suffix=".cfg", delete=False) as f:
-        f.write("1=tvphotos\n1_left=wtype -k Left\n4=tvnews\n4_up=wtype -k Up\n4_select=wtype -k Return\n4_bogus=x\n")
+        f.write("1=tvphotos\n1_left=wtype -k Left\n4=tvnews\n4_up=wtype -k Up\n4_select=wtype -k Return\n4_bogus=x\nrotate=60\n")
     CONFIG_FILE = f.name
-    app, start, keys, top = load_config()
+    app, start, keys, top, rotate = load_config()
     os.unlink(f.name)
+    assert rotate == 60
     assert top == 4 and keys == {"1": {"left": "wtype -k Left"}, "4": {"up": "wtype -k Up", "select": "wtype -k Return"}}, keys
     print("selftest ok")
 

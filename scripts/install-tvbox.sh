@@ -131,14 +131,15 @@ run_remote "${USER_ENV}; systemctl --user daemon-reload && systemctl --user enab
 
 echo ""
 echo "5. Channels 1 (photos), 2 (weather), 3 (casa) and 4 (news) in ${CFG}..."
-run_remote "touch ${CFG} && sed -i -E '/^[1234](_[a-z]+)?=/d' ${CFG}"
+run_remote "touch ${CFG} && sed -i -E '/^([1234](_[a-z]+)?|rotate)=/d' ${CFG}"
 # Start only if not already running: a key pressed while the window is still loading must not open a second one.
 running() { echo "pgrep -f '^/usr/lib/chromium/chromium .*chromium-$1' >/dev/null ||"; }
 printf '%s\n' "1=tvphotos" "1_start=$(running photos) ${CH1_CMD}" "1_left=wtype -k Left" "1_right=wtype -k Right" \
   "2=tvweather" "2_start=$(running weather) ${CH2_CMD}" \
   "3=tvcasa" "3_start=$(running casa) ${CH3_CMD}" \
   "4=tvnews" "4_start=$(running news) ${CH4_CMD}" \
-  "4_up=wtype -k Up" "4_down=wtype -k Down" "4_select=wtype -k Return" "4_back=wtype -k Escape" | run_remote "cat >> ${CFG}"
+  "4_up=wtype -k Up" "4_down=wtype -k Down" "4_select=wtype -k Return" "4_back=wtype -k Escape" \
+  "rotate=60" | run_remote "cat >> ${CFG}"  # next channel every 60 s; a remote key pauses it for 5 min
 
 echo ""
 echo "6. labwc session: window rules + autostart (splash image, then channel 1)..."
