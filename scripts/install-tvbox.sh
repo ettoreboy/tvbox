@@ -99,7 +99,7 @@ ExecStart=-/sbin/agetty --autologin '"${RASP_USER}"' --noclear %I 38400 linux" |
 
 echo ""
 echo "2. Installing packages (labwc, LightDM, Chromium, emoji font)..."
-run_remote 'sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xwayland labwc lightdm wlr-randr chromium fonts-noto-color-emoji >/dev/null && echo "   ok"'
+run_remote 'sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xwayland labwc lightdm wlr-randr swaybg chromium fonts-noto-color-emoji >/dev/null && echo "   ok"'
 
 echo ""
 echo "3. Nightly apt auto-updates (3:00 AM)..."
@@ -114,6 +114,8 @@ echo "4. Installing tvbox-web (photos + weather pages)..."
 run_remote "mkdir -p ${WEB_DIR} ${HOME_PI}/.config/systemd/user ${HOME_PI}/.config/tvbox ${HOME_PI}/.config/labwc"
 run_scp "$WEB_SRC/server.py" "$WEB_SRC/photos.html" "$WEB_SRC/weather.html" "$WEB_SRC/casa.html" "$WEB_SRC/news.html" "${RASP_USER}@${RASP_HOST}:${WEB_DIR}/"
 run_scp "$WEB_SRC/tvbox-web.service" "${RASP_USER}@${RASP_HOST}:${HOME_PI}/.config/systemd/user/"
+# The photos page shows the boot splash until its first photo (change-splash.sh updates the same file).
+run_remote "ln -sf /usr/share/plymouth/themes/pix/splash.png ${WEB_DIR}/splash.png"
 if [ -n "$ALBUM_URL" ]; then
   printf '%s\n' "$ALBUM_URL" | run_remote "cat > ${HOME_PI}/.config/tvbox/gphotos-album"
   echo "   Album link saved."
@@ -129,7 +131,7 @@ run_remote "${USER_ENV}; systemctl --user daemon-reload && systemctl --user enab
 echo ""
 echo "5. Channels 1 (photos), 2 (weather), 3 (casa) and 4 (news) in ${CFG}..."
 run_remote "touch ${CFG} && sed -i -E '/^[1234](_[a-z]+)?=/d' ${CFG}"
-# Start only if not already running: at boot the CEC switcher looks before labwc's window is up.
+# Start only if not already running: a key pressed while the window is still loading must not open a second one.
 running() { echo "pgrep -f '^/usr/lib/chromium/chromium .*chromium-$1' >/dev/null ||"; }
 printf '%s\n' "1=tvphotos" "1_start=$(running photos) ${CH1_CMD}" "1_left=wtype -k Left" "1_right=wtype -k Right" \
   "2=tvweather" "2_start=$(running weather) ${CH2_CMD}" \
@@ -138,8 +140,11 @@ printf '%s\n' "1=tvphotos" "1_start=$(running photos) ${CH1_CMD}" "1_left=wtype 
   "4_up=wtype -k Up" "4_down=wtype -k Down" "4_select=wtype -k Return" "4_back=wtype -k Escape" | run_remote "cat >> ${CFG}"
 
 echo ""
-echo "6. labwc session: window rules + autostart channel 1..."
-printf '%s\n' "${CH1_CMD} &" | run_remote "cat > ${HOME_PI}/.config/labwc/autostart"
+echo "6. labwc session: window rules + autostart (splash image, then channel 1)..."
+# The boot splash image stays as the background until Chromium paints, so the stock desktop never shows.
+printf '%s\n' "swaybg -i /usr/share/plymouth/themes/pix/splash.png -m center -c 000000 &" "${CH1_CMD} &" | run_remote "cat > ${HOME_PI}/.config/labwc/autostart"
+# Raspberry Pi OS's labwc-pi wrapper sets this; plain labwc (step 7) needs it from the environment file.
+run_remote "grep -qs '^WLR_DRM_FORCE_LIBLIFTOFF=' ${HOME_PI}/.config/labwc/environment || echo 'WLR_DRM_FORCE_LIBLIFTOFF=1' >> ${HOME_PI}/.config/labwc/environment"
 run_remote "cat > ${HOME_PI}/.config/labwc/rc.xml << 'RCEOF'
 <windowRules>
     <windowRule identifier=\"*\" serverDecoration=\"no\" />
@@ -158,10 +163,14 @@ run_remote "cat > ${HOME_PI}/.config/labwc/rc.xml << 'RCEOF'
 RCEOF"
 
 echo ""
-echo "7. LightDM autologin into labwc..."
+echo "7. LightDM autologin into plain labwc, after the network is online..."
+# Plain labwc (not the desktop's labwc -m) runs only our autostart: no desktop, panel or keyring.
+# lightdm.conf (raspi-config) overrides conf.d, so set the session there too.
 run_remote 'sudo mkdir -p /etc/lightdm/lightdm.conf.d && echo "[Seat:*]
 autologin-user='"${RASP_USER}"'
-autologin-session=labwc" | sudo tee /etc/lightdm/lightdm.conf.d/90-autologin.conf > /dev/null'
+autologin-session=labwc" | sudo tee /etc/lightdm/lightdm.conf.d/90-autologin.conf > /dev/null && sudo sed -i -E "s/^(autologin-session|user-session)=.*/\1=labwc/" /etc/lightdm/lightdm.conf'
+# Boot order: the splash stays until LightDM starts, so it covers the Wi-Fi wait (nm-online gives up after 60 s).
+run_remote 'sudo mkdir -p /etc/systemd/system/lightdm.service.d && printf "[Unit]\nWants=network-online.target\nAfter=network-online.target\n" | sudo tee /etc/systemd/system/lightdm.service.d/tvbox-boot-order.conf > /dev/null && sudo systemctl daemon-reload'
 
 echo ""
 echo "8. Restarting CEC switcher (if installed)..."

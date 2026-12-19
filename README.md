@@ -79,7 +79,7 @@ In Google Photos make an album (e.g. "TV Box"), add photos, then **Share → Cre
 **5. Reboot the Pi.** Channel 1 (photos) starts on its own.
 
 **6. (Optional) Custom boot splash**  
-Put a PNG in `splash/splash.png` (e.g. 1920×1080), then run `./scripts/change-splash.sh`. Reboot the Pi to see it.
+Put a PNG in `splash/splash.png` (e.g. 1920×1080), then run `./scripts/change-splash.sh`. Reboot the Pi to see it. It shows from power-on until the first photo.
 
 **7. (Optional) Home Assistant: thermostats and door on the weather page**  
 Installs Home Assistant Container (Docker) with the SonoffLAN integration, tuned for the SD card (3 days of history):

@@ -7,6 +7,7 @@
 <title>tvphotos</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none; }
+  body { background: #000 url(splash.png) center no-repeat; } /* the boot splash stays until the first photo */
   img, video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 2s; }
   .on { opacity: 1; }
   #msg { position: absolute; bottom: 4vh; width: 100%; text-align: center; color: #666; font: 3vh system-ui, sans-serif; }
@@ -14,7 +15,7 @@
 </head>
 <body>
 <img id="a" alt=""><img id="b" alt=""><video id="v" muted playsinline></video>
-<div id="msg">Caricamento foto…</div>
+<div id="msg"></div>
 <script>
 const q = new URLSearchParams(location.search);
 const DELAY = (Number(q.get('delay')) || 10) * 1000; // seconds per photo
@@ -44,6 +45,7 @@ function reveal(el) {
   msg.textContent = '';
   el.style.zIndex = ++z; el.classList.add('on');
   const old = front; front = el;
+  if (!old) setTimeout(() => document.body.style.background = '#000', 2000); // first photo is in: drop the splash
   if (!old || old === el) return;
   setTimeout(() => {
     if (old === front) return;

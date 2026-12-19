@@ -58,15 +58,6 @@ def load_config() -> tuple[dict, dict, dict, int]:
     return channel_app, channel_start, channel_keys, max_channel
 
 
-def show_channel_osd(num: str, app_id: str) -> None:
-    if shutil.which("notify-send"):
-        subprocess.run(
-            ["notify-send", "-t", "1500", "-h", "string:x-canonical-private-synchronous:cec-channel", f"Channel {num}", app_id],
-            capture_output=True,
-            timeout=2,
-        )
-
-
 def focus_channel(
     num: str,
     channel_app: dict,
@@ -84,7 +75,6 @@ def focus_channel(
         for selector in selectors:
             r = subprocess.run(["wlrctl", "window", "focus", selector], capture_output=True, timeout=2)
             if r.returncode == 0:
-                show_channel_osd(num, app_id)
                 log(f"channel {num}: {app_id} (ok)")
                 return True
         log(f"channel {num}: {app_id} (no window)")
@@ -100,7 +90,6 @@ def focus_channel(
                 for selector in (f"app_id:{app_id}", f"title:{app_id}"):
                     r = subprocess.run(["wlrctl", "window", "focus", selector], capture_output=True, timeout=2)
                     if r.returncode == 0:
-                        show_channel_osd(num, app_id)
                         break
 
         log(f"channel {num}: starting {start_cmd}")
@@ -157,11 +146,7 @@ def main() -> None:
     if os.environ.get("CEC_DEBUG"):
         log(f"debug mode on (CEC_DEBUG={os.environ.get('CEC_DEBUG')}): unparsed key lines will be logged")
 
-    # On boot: focus channel 1 (photos) so it's visible, not whatever else might be on top
-    time.sleep(8)  # wait for labwc + channel 1 to be ready
-    focus_channel("1", channel_app, channel_start)
-    log("boot: focused channel 1")
-
+    # Boot: this service starts before the TV session (LightDM waits for it); labwc's autostart opens channel 1.
     if not shutil.which("cec-client"):
         print("error: cec-client not found", file=sys.stderr)
         sys.exit(1)

@@ -81,10 +81,9 @@ echo "2. Installing cec-utils (libCEC, cec-client) and python3..."
 run_remote 'sudo apt-get update -y && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y cec-utils python3'
 
 echo ""
-echo "3. Installing Wayland tools (wlrctl, wtype) and libnotify-bin (for channel OSD)..."
+echo "3. Installing Wayland tools (wlrctl, wtype)..."
 run_remote 'if command -v wlrctl &>/dev/null; then echo "   wlrctl already installed."; elif sudo apt-get install -y wlrctl 2>/dev/null; then echo "   wlrctl installed from apt."; else echo "   wlrctl not in apt."; fi'
 run_remote 'if command -v wtype &>/dev/null; then echo "   wtype already installed."; else sudo apt-get install -y wtype 2>/dev/null && echo "   wtype installed from apt." || echo "   wtype not in apt."; fi'
-run_remote 'sudo DEBIAN_FRONTEND=noninteractive apt-get install -y libnotify-bin 2>/dev/null && echo "   libnotify-bin installed (notify-send for channel OSD)." || echo "   libnotify-bin not installed; channel label on screen will be skipped."'
 
 echo ""
 echo "4. Creating directories and adding ${RASP_USER} to video group (for CEC device access)..."
@@ -111,8 +110,10 @@ PI_UID=$(run_remote "id -u ${RASP_USER}" | tr -d '\r\n')
 run_remote 'sudo tee /etc/systemd/system/cec-channel.service > /dev/null << EOF
 [Unit]
 Description=CEC channel switcher (TV remote -> Wayland focus)
-After=lightdm.service
-PartOf=lightdm.service
+# Boot order: splash, network, remote, then the TV session (keys only need Wayland when pressed)
+Wants=network-online.target
+After=network-online.target
+Before=lightdm.service
 
 [Service]
 Type=simple

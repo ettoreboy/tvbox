@@ -20,8 +20,6 @@ So: **remote key → channel → focus full-screen window (or start then focus)*
 | **Channel down**  | Previous channel (rotate: …3→2→1→3)                          |
 | **Arrows / OK / Back** | Sent to the page of the current channel, if it uses them (photos: ◀ ▶; news: ▲ ▼, OK, Back) |
 
-When you switch channel, the **channel number and app name** are shown briefly on screen (via `notify-send`). With **dunst** you can put the notification top-left: in `~/.config/dunst/dunst.conf` set `origin = top-left`, `geometry = 0x0+10+10`, then restart dunst.
-
 CEC key codes for digits 1–9 are standard (e.g. 0x31 = 1, 0x32 = 2). Channel up/down/left/right codes can be checked on the Pi with `cec-client -m` and pressing the buttons.
 
 ## Service
@@ -30,10 +28,10 @@ The daemon runs as a **systemd system** service (so its logs go to the system jo
 
 - **Unit**: `/etc/systemd/system/cec-channel.service`
 - **User**: the Pi login user (e.g. admin), with `WAYLAND_DISPLAY` and `XDG_RUNTIME_DIR` set so it can focus windows
-- **After**: LightDM (so the graphical session and Wayland are up)
+- **Boot order**: after the network is online, before LightDM. The splash stays on screen until LightDM starts, then the TV session opens channel 1. Wayland is only needed when a key is pressed.
 - **Restart**: `on-failure`
 
-It is enabled by the install script and starts automatically after boot when the display manager is up.
+It is enabled by the install script and starts automatically on boot.
 
 ## Config
 
@@ -71,7 +69,6 @@ Logs are minimal: startup line, key name when you press a button (e.g. `key: 1`,
 - **Python 3** (standard on Raspberry Pi OS)
 - **libCEC** and **cec-client** (Debian: `cec-utils`)
 - **wlrctl** (for `wlrctl window focus`); may need to be built from source on Raspberry Pi OS
-- **notify-send** (Debian: `libnotify-bin`) for the on-screen channel label; optional **dunst** for a notification daemon and top-left position
 - Pi must be the **active HDMI source** on the TV for the remote to send keys to the Pi
 
 ## Troubleshooting
@@ -154,4 +151,4 @@ If the TV's Anynet+ **Discover devices** / device list stays empty:
 # or: RASP_HOST=... RASP_USER=... RASP_PASS=... ./scripts/install-cec-channel.sh
 ```
 
-The CEC script installs dependencies (cec-utils, wlrctl, libnotify-bin), the daemon, the default config (1 = photos, 2 = weather) and the system service. The channels themselves come from `./scripts/install-tvbox.sh`.
+The CEC script installs dependencies (cec-utils, wlrctl, wtype), the daemon, the default config (1 = photos, 2 = weather) and the system service. The channels themselves come from `./scripts/install-tvbox.sh`.

@@ -13,9 +13,9 @@ Four full-screen "channels", switched with the TV remote (HDMI CEC, see [cec-cha
 
 | Piece | What it does |
 |-------|--------------|
-| **labwc + LightDM autologin** | Starts the screen session on boot, no login prompt. |
+| **labwc + LightDM autologin** | Starts the screen session on boot, no login prompt. Boot order: the splash shows first and stays until the Wi-Fi is online and the remote listener runs; then channel 1 opens over the same image, so the Raspberry Pi desktop never shows. |
 | **tvbox-web** (`127.0.0.1:8090`, only reachable from the Pi itself) | Serves the pages, fetches the news headlines, and reads the album's photo list every 30 minutes. It keeps the last good list, so a Wi-Fi drop or a reboot without internet doesn't blank the TV. |
-| **Chromium** (kiosk windows) | Shows the pages full screen. Channel 1 starts on boot, channels 2 and 3 on the first press of their key. |
+| **Chromium** (kiosk windows) | Shows the pages full screen. Channel 1 starts on boot, channels 2, 3 and 4 on the first press of their key. |
 | **Home Assistant** (optional, `:8123`) | Reads the thermostats and door sensor from the Sonoff Zigbee Bridge (eWeLink account). The weather page shows them in the *Casa* panel. New devices are added in its web UI. |
 | **cec-channel** | Listens to the TV remote and brings the right window to the front. |
 | **Nightly updates** (3:00 AM) | `apt` update and upgrade. |

@@ -13,9 +13,9 @@ Quattro "canali" a schermo intero, cambiati con il telecomando della TV (HDMI CE
 
 | Componente | Cosa fa |
 |------------|---------|
-| **labwc + login automatico LightDM** | Avvia la sessione video all'accensione, senza login. |
+| **labwc + login automatico LightDM** | Avvia la sessione video all'accensione, senza login. Ordine di avvio: prima l'immagine di avvio, che resta finché il Wi-Fi è connesso e il telecomando è in ascolto; poi il canale 1 si apre sopra la stessa immagine, così il desktop del Raspberry Pi non compare mai. |
 | **tvbox-web** (`127.0.0.1:8090`, raggiungibile solo dal Pi stesso) | Serve le pagine, scarica i titoli delle notizie e legge l'elenco delle foto dell'album ogni 30 minuti. Tiene l'ultimo elenco valido, così un calo del Wi-Fi o un riavvio senza internet non lasciano la TV nera. |
-| **Chromium** (finestre kiosk) | Mostra le pagine a schermo intero. Il canale 1 parte all'accensione, i canali 2 e 3 alla prima pressione del loro tasto. |
+| **Chromium** (finestre kiosk) | Mostra le pagine a schermo intero. Il canale 1 parte all'accensione, i canali 2, 3 e 4 alla prima pressione del loro tasto. |
 | **Home Assistant** (facoltativo, `:8123`) | Legge termostati e sensore porta dal Sonoff Zigbee Bridge (account eWeLink). La pagina meteo li mostra nel riquadro *Casa*. I nuovi dispositivi si aggiungono dalla sua interfaccia web. |
 | **cec-channel** | Ascolta il telecomando e porta in primo piano la finestra giusta. |
 | **Aggiornamenti notturni** (ore 3:00) | `apt` update e upgrade. |
