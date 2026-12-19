@@ -3,7 +3,8 @@
 Simple setup to turn a **Raspberry Pi** (connected to a TV) into:
 
 - **Channel 1: Google Photos slideshow** – streams a shared album; nothing is stored on the Pi, add photos from your phone
-- **Channel 2: weather** – a clean full-screen page (Open-Meteo, no account, no ads, no cookie prompts)
+- **Channel 2: weather** – a clean full-screen page (Open-Meteo, no account, no ads, no cookie prompts), plus a *Casa* panel with thermostats and door sensors from Home Assistant
+- **Home Assistant** (optional, light Container install) – reads your eWeLink / Sonoff Zigbee devices; add future devices from its web UI
 - **TV remote control** (HDMI CEC) – keys 1/2, channel up/down, ◀ ▶ for previous/next photo
 - **LightDM autologin** and **nightly apt updates** (3:00 AM)
 
@@ -78,7 +79,22 @@ In Google Photos make an album (e.g. "TV Box"), add photos, then **Share → Cre
 **6. (Optional) Custom boot splash**  
 Put a PNG in `splash/splash.png` (e.g. 1920×1080), then run `./scripts/change-splash.sh`. Reboot the Pi to see it.
 
-**7. (Optional) Harden for unattended use**  
+**7. (Optional) Home Assistant: thermostats and door on the weather page**  
+Installs Home Assistant Container (Docker) with the SonoffLAN integration, tuned for the SD card (3 days of history):
+
+```bash
+./scripts/install-homeassistant.sh
+```
+
+Then open `http://<RASP_HOST>:8123`, create your account, add the **Sonoff** integration and log in with your eWeLink account. Create a long-lived access token (Profile → Security) and hand it to the weather page:
+
+```bash
+./scripts/install-tvbox.sh --ha-token <token>
+```
+
+Thermostats (`climate.*`) and door/window sensors appear automatically in the *Casa* panel.
+
+**8. (Optional) Harden for unattended use**  
 Persistent journal, Wi-Fi power-save off, network watchdog, fake-hwclock. Idempotent; see `--help` for flags:
 
 ```bash
@@ -92,6 +108,7 @@ Persistent journal, Wi-Fi power-save off, network watchdog, fake-hwclock. Idempo
 | **Photos** | The shared Google Photos album; changes reach the TV within ~30 min |
 | **Album link on the Pi** | `~/.config/tvbox/gphotos-album` (change with `install-tvbox.sh -a <link>`) |
 | **Pages** | `tvbox-web` on `127.0.0.1:8090` (Pi only, not exposed on the network) |
+| **Home Assistant** | `http://<RASP_HOST>:8123` (config in `~/homeassistant`) |
 
 **Docs for end users:**
 - **Adding photos:** [English](docs/adding-photos.md) · [Italiano](docs/come-aggiungere-foto.md)
@@ -102,6 +119,7 @@ Persistent journal, Wi-Fi power-save off, network watchdog, fake-hwclock. Idempo
 This setup uses and builds on the following projects:
 
 - **[Open-Meteo](https://open-meteo.com/)** – free weather API (CC BY 4.0 data), no key needed.
+- **[Home Assistant](https://www.home-assistant.io/)** and **[SonoffLAN](https://github.com/AlexxIT/SonoffLAN)** by AlexxIT – smart home hub and the eWeLink/Sonoff integration.
 - **[labwc](https://labwc.github.io/)** – Wayland compositor used on the Pi for the kiosk session.
 - **[TheDigitalPictureFrame.com](https://www.thedigitalpictureframe.com/)** – Guides and community around Pi-based digital picture frames.
 

@@ -24,6 +24,16 @@
   .cell .icon { font-size: 4vh; display: block; margin: .3vh 0; line-height: 1.2; }
   .muted { color: #9fb3c8; }
   .rain { color: #6cb4ff; }
+  #home { margin-left: auto; min-width: 32vw; display: flex; flex-direction: column; gap: 1.2vh; }
+  #home:empty { display: none; }
+  #home h2 { margin: 0 0 .5vh; font-size: 2.6vh; font-weight: 400; color: #9fb3c8; letter-spacing: .1em; text-transform: uppercase; }
+  .dev { display: flex; align-items: baseline; gap: 1.2vw; background: #16212e; border-radius: 1.5vh; padding: 1.4vh 1.6vw; font-size: 3vh; }
+  .dev .name { flex: 1; color: #c9d6e3; }
+  .dev .val { font-size: 4.2vh; font-weight: 300; }
+  .dev .sub { font-size: 2.4vh; color: #9fb3c8; }
+  .dev.alert { background: #4a1d22; }
+  .dev.alert .val { color: #ff8a8a; }
+  .heat { color: #ffb067; }
   #status { position: fixed; bottom: 1.5vh; right: 2vw; font-size: 1.8vh; color: #4d5f73; }
 </style>
 </head>
@@ -39,6 +49,7 @@
     <div id="desc"></div>
     <div id="details"></div>
   </div>
+  <div id="home"></div>
 </section>
 <section class="row" id="hours"></section>
 <section class="row" id="days"></section>
@@ -118,7 +129,22 @@ async function update() {
   }
 }
 
+// Indoor: thermostats + door sensors from Home Assistant, via the local server (/api/home)
+const one = n => (n == null ? '—' : Number(n).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+async function updateHome() {
+  let d;
+  try { d = await (await fetch('/api/home')).json(); } catch (e) { return; } // server restarting: keep last view
+  $('home').innerHTML = d.items.length ? '<h2>Casa</h2>' + d.items.map(i => {
+    if (i.down) return `<div class="dev"><span class="name">${i.name}</span><span class="sub">non disponibile</span></div>`;
+    if (i.kind === 'door') return `<div class="dev${i.open ? ' alert' : ''}"><span class="name">${i.name}</span>`
+      + `<span class="val">${i.open ? 'Aperta' : 'Chiusa'}</span></div>`;
+    const sub = i.off ? 'spento' : `→ ${one(i.target)}°${i.heating ? ' <span class="heat">🔥</span>' : ''}`;
+    return `<div class="dev"><span class="name">${i.name}</span><span class="val">${one(i.temp)}°</span><span class="sub">${sub}</span></div>`;
+  }).join('') : '';
+}
+
 tick(); setInterval(tick, 10000);
+updateHome(); setInterval(updateHome, 60 * 1000);
 update(); setInterval(update, 15 * 60 * 1000);
 </script>
 </body>

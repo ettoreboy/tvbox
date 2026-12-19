@@ -14,6 +14,7 @@ Due "canali" a schermo intero, cambiati con il telecomando della TV (HDMI CEC, v
 | **labwc + login automatico LightDM** | Avvia la sessione video all'accensione, senza login. |
 | **tvbox-web** (`127.0.0.1:8090`, raggiungibile solo dal Pi stesso) | Serve le pagine foto e meteo e legge l'elenco delle foto dell'album ogni 30 minuti. Tiene l'ultimo elenco valido, così un calo del Wi-Fi o un riavvio senza internet non lasciano la TV nera. |
 | **Chromium** (due finestre kiosk) | Mostra le due pagine a schermo intero. Il canale 1 parte all'accensione, il canale 2 alla prima pressione del tasto 2. |
+| **Home Assistant** (facoltativo, `:8123`) | Legge termostati e sensore porta dal Sonoff Zigbee Bridge (account eWeLink). La pagina meteo li mostra nel riquadro *Casa*. I nuovi dispositivi si aggiungono dalla sua interfaccia web. |
 | **cec-channel** | Ascolta il telecomando e porta in primo piano la finestra giusta. |
 | **Aggiornamenti notturni** (ore 3:00) | `apt` update e upgrade. |
 

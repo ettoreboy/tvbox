@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-tvbox-web: serves the TV pages (photos.html, weather.html) and the photo list of a
-Google Photos shared album on 127.0.0.1:8090. Photos are never stored here: the page
-loads them straight from Google. Only the list of URLs is cached, so the TV keeps
-going through a Wi-Fi drop or an offline reboot.
+tvbox-web: serves the TV pages (photos.html, weather.html), the photo list of a
+Google Photos shared album and the Home Assistant thermostats/doors on 127.0.0.1:8090.
+Photos are never stored here: the page loads them straight from Google. Only the list
+of URLs is cached, so the TV keeps going through a Wi-Fi drop or an offline reboot.
 """
 import http.server
 import json
@@ -19,6 +19,9 @@ CACHE_FILE = os.path.expanduser("~/.cache/tvbox/photos.json")
 PORT = 8090
 TTL = 30 * 60  # refresh the album list every 30 min
 RETRY = 5 * 60  # after a failed fetch, try again in 5 min
+HA_URL = "http://127.0.0.1:8123"
+HA_TOKEN_FILE = os.path.expanduser("~/.config/tvbox/ha-token")
+DOOR_CLASSES = ("door", "window", "opening", "garage_door")
 
 # shortcut: scrapes the public album page (undocumented format, Google may change it) and
 # big albums may list only the first ~500 items. Upgrade path: Google Photos Picker API.
@@ -82,14 +85,50 @@ def photos() -> list[str]:
     return state["photos"]  # never swap a good list for an empty one
 
 
+def pick_home(states: list[dict]) -> list[dict]:
+    """Thermostats and door/window sensors, in the small shape the weather page needs."""
+    items = []
+    for s in states:
+        domain, a, state = s["entity_id"].split(".")[0], s.get("attributes", {}), s.get("state")
+        down = state in ("unavailable", "unknown")
+        if domain == "climate":
+            items.append({"kind": "thermostat", "name": a.get("friendly_name", s["entity_id"]), "down": down,
+                          "temp": a.get("current_temperature"), "target": a.get("temperature"),
+                          "heating": a.get("hvac_action") == "heating", "off": state == "off"})
+        elif domain == "binary_sensor" and a.get("device_class") in DOOR_CLASSES:
+            items.append({"kind": "door", "name": a.get("friendly_name", s["entity_id"]), "down": down,
+                          "open": state == "on"})
+    return sorted(items, key=lambda i: (i["kind"] != "thermostat", i["name"]))
+
+
+def home() -> dict:
+    """Read Home Assistant locally; the token never leaves the Pi."""
+    try:
+        with open(HA_TOKEN_FILE) as f:
+            token = f.read().strip()
+    except OSError:
+        return {"items": [], "error": "no Home Assistant token"}
+    req = urllib.request.Request(f"{HA_URL}/api/states", headers={"Authorization": f"Bearer {token}"})
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return {"items": pick_home(json.load(r))}
+    except Exception as e:  # HA restarting, token revoked
+        return {"items": [], "error": str(e)}
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=ROOT, **kwargs)
 
     def do_GET(self):
-        if self.path.split("?")[0] != "/api/photos":
+        route = self.path.split("?")[0]
+        if route == "/api/photos":
+            data = {"photos": photos()}
+        elif route == "/api/home":
+            data = home()
+        else:
             return super().do_GET()
-        body = json.dumps({"photos": photos()}).encode()
+        body = json.dumps(data).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Cache-Control", "no-store")
@@ -107,6 +146,16 @@ def selftest() -> None:
             '"https://lh3.googleusercontent.com/a/avatar"')
     assert extract(html) == [a, b], extract(html)
     assert extract("<html>consent page</html>") == []
+    states = [
+        {"entity_id": "climate.soggiorno", "state": "heat",
+         "attributes": {"friendly_name": "Soggiorno", "current_temperature": 20.5, "temperature": 21, "hvac_action": "heating"}},
+        {"entity_id": "binary_sensor.porta", "state": "on", "attributes": {"friendly_name": "Porta", "device_class": "door"}},
+        {"entity_id": "binary_sensor.motion", "state": "on", "attributes": {"device_class": "motion"}},
+        {"entity_id": "climate.camera", "state": "unavailable", "attributes": {"friendly_name": "Camera"}},
+    ]
+    got = pick_home(states)
+    assert [i["name"] for i in got] == ["Camera", "Soggiorno", "Porta"], got
+    assert got[0]["down"] and got[1]["heating"] and got[1]["temp"] == 20.5 and got[2]["open"], got
     print("selftest ok")
 
 
