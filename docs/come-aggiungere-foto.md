@@ -1,80 +1,33 @@
-# Come aggiungere foto al quadro (TV)
+# Come aggiungere foto al TV Box (Italiano)
 
-Istruzioni semplici per chi usa il quadro digitale sulla TV.
+La TV mostra le foto di un **album condiviso di Google Photos** (per esempio "TV Box"). Non si carica niente sul box: cambia l'album e la TV si aggiorna entro circa 30 minuti.
 
-**Nota per chi installa:** sostituisci `TUO_HOST` (es. `tvbox.local` o l'IP del Pi), `TUO_UTENTE` e `TUA_PASSWORD` con i valori usati in installazione, poi condividi questo foglio agli utenti finali.
+## Aggiungere o togliere foto
 
----
+- **Telefono (app Google Foto):** apri la foto, tocca **⋮ → Aggiungi all'album → TV Box**. Per toglierla, aprila dentro l'album e scegli **Rimuovi dall'album**.
+- **Computer:** vai su [photos.google.com](https://photos.google.com), apri l'album, clicca **Aggiungi foto**.
+- **Familiari** possono aggiungere foto: nell'album tocca **Condividi** e invitali (serve un account Google).
 
-## Cosa fa il quadro
+Le foto nuove vengono mostrate per prime, poi la presentazione mescola tutto. Ogni foto resta 10 secondi.
 
-Sulla TV scorrono le foto che sono nella cartella **Pictures** del Raspberry Pi.  
-Per aggiungere o togliere foto si può usare **il browser** (più semplice) oppure la **rete di casa** (Mac/PC).
+## Riempire l'album in automatico (facoltativo)
 
----
+Rendi l'album un **album live**: nell'app Google Foto crea l'album con **Seleziona persone e animali** e scegli i volti. Google aggiunge da solo le nuove foto corrispondenti e la TV le mostra.
 
-## Dal browser (gestione file – consigliato)
+## Telecomando
 
-1. Sul computer o sul telefono apri **Chrome**, **Safari** o un altro **browser**.
-2. Nella barra degli indirizzi scrivi:  
-   **`http://TUO_HOST:8080`**  
-   (es. `http://tvbox.local:8080` o `http://192.168.1.10:8080`)  
-   e premi Invio.
-3. Accedi con:
-   - **Utente:** `TUO_UTENTE`
-   - **Password:** `TUA_PASSWORD`
-4. Si apre la gestione file. Clicca sulla cartella **Pictures**.
-5. Per **aggiungere foto**: clicca **Upload** (Carica) e scegli le foto dal computer.  
-   Oppure **trascina** le foto nella finestra del browser.
-6. Per **togliere** una foto: selezionala, clicca sui tre puntini (⋮) e scegli **Elimina**.
+| Tasto | Cosa fa |
+|-------|---------|
+| **1** | Foto |
+| **2** | Meteo |
+| **3** | Casa (termostati, porta; da Home Assistant) |
+| **4** | Notizie (titoli di oggi) |
+| **◀ / ▶** (sulle foto) | Foto precedente / successiva |
+| **▲ / ▼, OK, Indietro** (sulle notizie) | Scegli un titolo, aprilo, chiudilo |
+| **Canale su / giù** | Cambia canale |
 
-Le foto in **Pictures** compaiono da sole sulla TV.
+## Se le foto non compaiono
 
----
-
-## Da Mac (rete)
-
-1. Apri **Finder**.
-2. In alto: **Vai** → **Connetti al server** (oppure premi **Cmd + K**).
-3. Scrivi:  
-   **`smb://TUO_HOST`**  
-   (es. `smb://tvbox.local` o `smb://192.168.1.10`)  
-   e clicca **Connetti**.
-4. Quando chiede nome e password:
-   - **Nome:** `TUO_UTENTE`
-   - **Password:** `TUA_PASSWORD`
-5. Si apre la cartella del quadro. Doppio clic su **Pictures**.
-6. **Trascina** le foto dal Mac nella finestra **Pictures**.  
-   Le foto compaiono da sole sulla TV (a volte dopo qualche secondo).
-
-Per **togliere** una foto: apri **Pictures**, seleziona la foto e spostala nel Cestino (o cancellala).
-
----
-
-## Da Windows (PC)
-
-1. Apri **Esplora file**.
-2. Nella barra in alto scrivi:  
-   **`\\TUO_HOST`**  
-   (es. `\\tvbox.local` o `\\192.168.1.10`)  
-   e premi Invio.
-3. Nome utente: **TUO_UTENTE**  
-   Password: **TUA_PASSWORD**
-4. Apri la cartella **Pictures**.
-5. **Copia e incolla** (o trascina) le foto dentro **Pictures**.  
-   Le foto compaiono sulla TV.
-
----
-
-## Ricapitolo
-
-| Cosa | Dove / Come |
-|------|------------------|
-| **Gestione file dal browser** | **http://TUO_HOST:8080** (TUO_UTENTE / TUA_PASSWORD) |
-| Nome in rete / IP | **TUO_HOST** (es. tvbox.local o IP del Pi) |
-| Utente | `TUO_UTENTE` |
-| Password | `TUA_PASSWORD` |
-| Cartella foto | **Pictures** (è quella che il quadro usa per lo slideshow) |
-
-Solo quella cartella **Pictures** è quella che il quadro usa per lo slideshow.  
-Tutto quello che metti lì viene mostrato sulla TV.
+- Aspetta 30 minuti, oppure riavvia il box (stacca e riattacca la spina, oppure `sudo reboot`).
+- Il box ha bisogno di internet. Senza connessione la TV continua a mostrare le foto già caricate.
+- L'album deve restare condiviso tramite link (**Condividi → Crea link**). Se disattivi il link, la TV tiene l'ultimo elenco visto.

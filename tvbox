@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# tvbox: everyday commands for the TV box, run from this computer. ./tvbox help
+set -uo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$ROOT/cli/commands.sh"
+
+cmd="${1:-help}"; shift || true
+case "$cmd" in help|-h|--help) cmd_help; exit 0 ;; esac
+declare -F "cmd_$cmd" >/dev/null || { echo "unknown command: $cmd"; echo; cmd_help; exit 1; }
+. "$ROOT/cli/common.sh"
+"cmd_$cmd" "$@"

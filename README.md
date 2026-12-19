@@ -1,12 +1,14 @@
-# TV Box – Raspberry Pi digital picture frame
+# TV Box – Raspberry Pi photo frame + weather
 
-Simple setup to turn a **Raspberry Pi** (connected to a TV) into a **photo slideshow** with:
+Simple setup to turn a **Raspberry Pi** (connected to a TV) into:
 
-- **Picframe** – slideshow on the TV (photos only, no video)
-- **FileBrowser** – web UI to upload and manage photos
-- **Samba** – optional network share for adding photos from Mac/PC
-- **LightDM autologin** – no login screen on boot
-- **Nightly apt updates** – automatic at 3:00 AM
+- **Channel 1: Google Photos slideshow** – streams a shared album; nothing is stored on the Pi, add photos from your phone
+- **Channel 2: weather** – a clean full-screen page (Open-Meteo, no account, no ads, no cookie prompts), plus a *Casa* panel with thermostats and room temperatures from Home Assistant
+- **Home Assistant** (optional, light Container install) – reads your eWeLink / Sonoff Zigbee devices; add future devices from its web UI
+- **Channel 3: Casa** – thermostats, door and other Home Assistant devices you pick with the label `tvbox`
+- **Channel 4: Notizie** – today's headlines from ANSA and Il Fatto Quotidiano in one list, split into morning, afternoon and evening; ▲ ▼ and OK on the remote open a headline
+- **TV remote control** (HDMI CEC) – keys 1–4, channel up/down, ◀ ▶ for previous/next photo
+- **LightDM autologin** and **nightly apt updates** (3:00 AM)
 
 <img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/d4b5a55a-e511-41d4-ba2c-474fd319a52e" />
 
@@ -38,14 +40,13 @@ Or pass them when running a script:
 
 ```bash
 ./scripts/setup-raspberry.sh [OPTIONS] [HOST] [USER] [PASSWORD]
-./scripts/install-photo-frame.sh [OPTIONS] [HOST] [USER] [PASSWORD]
-./scripts/install-filebrowser.sh [OPTIONS] [HOST] [USER] [PASSWORD]
+./scripts/install-tvbox.sh [OPTIONS] [HOST] [USER] [PASSWORD]
 ./scripts/install-cec-channel.sh [OPTIONS] [HOST] [USER] [PASSWORD]
-./scripts/install-weather-channel.sh [OPTIONS] [HOST] [USER] [PASSWORD]
+./scripts/harden-tvbox.sh [OPTIONS] [HOST] [USER] [PASSWORD]
 ./scripts/change-splash.sh [IMAGE_PATH] [HOST] [USER] [PASSWORD]
 ```
 
-All scripts support `-h` or `--help`. Setup and photo-frame support `-l` / `--language CODE` (e.g. `it`, `en`, `de`, `fr`, `es`, `pt`, `nl`; default `en`).
+All scripts support `-h` or `--help`. Setup supports `-l` / `--language CODE` (e.g. `it`, `en`, `de`, `fr`, `es`, `pt`, `nl`; default `en`).
 
 Scripts exit with usage if host, user, or password are missing.
 
@@ -59,37 +60,44 @@ Update Debian, fix locale warnings, set system language (default: English):
 # With language: ./scripts/setup-raspberry.sh -l it 192.168.1.10 pi mypassword
 ```
 
-**2. Install the picture frame (Picframe + LightDM autologin + Samba + nightly updates)**  
-Installs Picframe, configures autologin, and sets up the web control (port 9000). Use `-l it` (or other code) to match the locale from step 1:
+**2. Create the photo album**  
+In Google Photos make an album (e.g. "TV Box"), add photos, then **Share → Create link**. Optional: make it a *live album* (people & pets) so it fills itself.
+
+**3. Install the TV channels (photos + weather + autologin + nightly updates)**
 
 ```bash
-./scripts/install-photo-frame.sh
-# e.g. Italian: ./scripts/install-photo-frame.sh -l it
+./scripts/install-tvbox.sh -a https://photos.app.goo.gl/XXXXXXXX
+# weather elsewhere: --lat 45.46 --lon 9.19 --place Milano  (default: Lana)
 ```
 
-**3. Install the web file manager (FileBrowser)**  
-Adds a web UI to upload/manage files (port 8080). First user is created with the same username/password as `RASP_USER`/`RASP_PASS`:
-
-```bash
-./scripts/install-filebrowser.sh
-```
-
-**4. (Optional) Install CEC channel switcher**  
-Use the TV remote (HDMI CEC) to switch “channels”: number keys 1, 2, … or channel up/down to rotate between configured full-screen apps (e.g. Picframe, weather). See [docs/cec-channel-switcher.md](docs/cec-channel-switcher.md). For the weather channel (key 2), run `install-weather-channel.sh` after the CEC install.
+**4. (Optional) Install the CEC channel switcher** to use the TV remote. See [docs/cec-channel-switcher.md](docs/cec-channel-switcher.md).
 
 ```bash
 ./scripts/install-cec-channel.sh
-./scripts/install-weather-channel.sh          # optional: add channel 2 (weather, Lana/Bolzano)
-./scripts/install-weather-channel.sh -l Milan  # optional: other location
 ```
 
-**5. Reboot the Pi** so the picture frame and (if used) LightDM autologin, FileBrowser, and CEC daemon start correctly.
+**5. Reboot the Pi.** Channel 1 (photos) starts on its own.
 
 **6. (Optional) Custom boot splash**  
-Put a PNG in `splash/splash.png` (e.g. 1920×1080), then run `./scripts/change-splash.sh`. Reboot the Pi to see it.
+Put a PNG in `splash/splash.png` (e.g. 1920×1080), then run `./scripts/change-splash.sh`. Reboot the Pi to see it. It shows from power-on until the first photo.
 
-**7. (Optional) Harden for unattended use**  
-Persistent journal, Wi-Fi power-save off, network watchdog, fake-hwclock, FileBrowser update + scope locked to `/Pictures`. Idempotent; see `--help` for flags:
+**7. (Optional) Home Assistant: thermostats and door on the weather page**  
+Installs Home Assistant Container (Docker) with the SonoffLAN integration, tuned for the SD card (3 days of history):
+
+```bash
+./scripts/install-homeassistant.sh
+```
+
+Then open `http://<RASP_HOST>:8123`, create your account, add the **Sonoff** integration and log in with your eWeLink account. Create a long-lived access token (Profile → Security) and hand it to the weather page:
+
+```bash
+./scripts/install-tvbox.sh --ha-token <token>
+```
+
+Thermostats and temperature sensors appear automatically on the weather page; channel 3 (*Casa*) also shows door/window and humidity sensors. To choose exactly what channel 3 shows, give entities the label `tvbox` in Home Assistant (sensors, lights and switches work too).
+
+**8. (Optional) Harden for unattended use**  
+Persistent journal, Wi-Fi power-save off, network watchdog, fake-hwclock. Idempotent; see `--help` for flags:
 
 ```bash
 ./scripts/harden-tvbox.sh
@@ -97,31 +105,43 @@ Persistent journal, Wi-Fi power-save off, network watchdog, fake-hwclock, FileBr
 
 ## After installation
 
-| What | URL or address |
-|------|----------------|
-| **Picframe web UI** (control slideshow) | `http://<RASP_HOST>:9000` |
-| **FileBrowser** (upload photos) | `http://<RASP_HOST>:8080` |
-| **Samba** (Mac: Connect to Server) | `smb://<RASP_HOST>` |
-| **Photos folder** | Directory **Pictures** in the shared home or in FileBrowser |
+| What | Where |
+|------|-------|
+| **Photos** | The shared Google Photos album; changes reach the TV within ~30 min |
+| **Album link on the Pi** | `~/.config/tvbox/gphotos-album` (change with `install-tvbox.sh -a <link>`) |
+| **Pages** | `tvbox-web` on `127.0.0.1:8090` (Pi only, not exposed on the network) |
+| **Home Assistant** | `http://<RASP_HOST>:8123` (config in `~/homeassistant`) |
 
-Photos placed in the **Pictures** folder (via FileBrowser or Samba) appear in the slideshow on the TV.
+## Everyday commands
 
-**Docs for end users (replace placeholders with your host/user/password):**
+`./tvbox` runs the common jobs from your computer (settings from `.env`):
+
+```bash
+./tvbox status            # health, services, Wi-Fi, open channels
+./tvbox screen            # screenshot of the TV -> tvbox-screen.png
+./tvbox channel 2         # show a channel; ./tvbox key ok|back|up|down|left|right
+./tvbox logs cec -f       # logs: web, cec, ha, session
+./tvbox restart tv        # or web, cec, ha; ./tvbox reboot
+./tvbox deploy            # install the current repo on the Pi
+./tvbox help
+```
+
+**Docs for end users:**
 - **Adding photos:** [English](docs/adding-photos.md) · [Italiano](docs/come-aggiungere-foto.md)
-- **How it works (Picframe, FileBrowser, folders):** [English](docs/how-it-works.md) · [Italiano](docs/come-funziona.md)
+- **How it works:** [English](docs/how-it-works.md) · [Italiano](docs/come-funziona.md)
 
 ## Credits and thanks
 
 This setup uses and builds on the following projects:
 
-- **[Picframe](https://github.com/helgeerbe/picframe)** by Helge Erbe – Picture frame viewer for Raspberry Pi (pi3d), MQTT/HTTP control, [MIT License](https://github.com/helgeerbe/picframe/blob/main/LICENSE).
-- **[pi3d](https://github.com/pi3d/pi3d)** – 3D graphics library for Raspberry Pi, used by Picframe.
-- **[FileBrowser](https://filebrowser.org/)** – Web-based file manager; [GitHub](https://github.com/filebrowser/filebrowser), [Apache 2.0](https://github.com/filebrowser/filebrowser/blob/master/LICENSE).
-- **[labwc](https://labwc.github.io/)** – Wayland compositor used on the Pi for the picture frame session.
+- **[Open-Meteo](https://open-meteo.com/)** – free weather API (CC BY 4.0 data), no key needed.
+- **[Home Assistant](https://www.home-assistant.io/)** and **[SonoffLAN](https://github.com/AlexxIT/SonoffLAN)** by AlexxIT – smart home hub and the eWeLink/Sonoff integration.
+- **[ANSA](https://www.ansa.it/)**, **[Il Fatto Quotidiano](https://www.ilfattoquotidiano.it/)** – headlines from their public RSS feeds (titles only).
+- **[labwc](https://labwc.github.io/)** – Wayland compositor used on the Pi for the kiosk session.
 - **[TheDigitalPictureFrame.com](https://www.thedigitalpictureframe.com/)** – Guides and community around Pi-based digital picture frames.
 
 Contributing: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-This repository is licensed under the [MIT License](LICENSE). Third-party software (Picframe, FileBrowser, etc.) is subject to their respective licenses.
+This repository is licensed under the [MIT License](LICENSE). Third-party software and services (Chromium, labwc, Open-Meteo, etc.) is subject to their respective licenses.

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="it" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<title>tvweather</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0e1621; color: #e8eef5; overflow: hidden; cursor: none;
+    font-family: system-ui, "Noto Sans", sans-serif; }
+  body { display: grid; grid-template-rows: auto 1fr auto auto; padding: 3vh 5vw 5vh; box-sizing: border-box; gap: 2.5vh; height: 100vh; }
+  header { display: flex; justify-content: space-between; align-items: baseline; }
+  #place { font-size: 3.5vh; color: #9fb3c8; }
+  #clock { font-size: 8vh; font-weight: 300; line-height: 1.1; }
+  #date { font-size: 3vh; color: #9fb3c8; text-align: right; }
+  #now { display: flex; align-items: center; gap: 4vw; min-height: 0; }
+  #now .icon { font-size: 16vh; line-height: 1; }
+  #temp { font-size: 15vh; font-weight: 200; line-height: 1; }
+  #desc { font-size: 4.5vh; }
+  #details { font-size: 2.6vh; color: #9fb3c8; margin-top: .5vh; line-height: 1.5; }
+  .row { display: grid; gap: 1vw; text-align: center; }
+  #hours { grid-template-columns: repeat(12, 1fr); font-size: 2.3vh; line-height: 1.3; }
+  #days { grid-template-columns: repeat(5, 1fr); font-size: 2.8vh; line-height: 1.3; }
+  .cell { background: #16212e; border-radius: 1.5vh; padding: 1.2vh 0; }
+  .cell .icon { font-size: 4vh; display: block; margin: .3vh 0; line-height: 1.2; }
+  .muted { color: #9fb3c8; }
+  .rain { color: #6cb4ff; }
+  #home { margin-left: auto; min-width: 32vw; display: flex; flex-direction: column; gap: 1.2vh; }
+  #home:empty { display: none; }
+  #home h2 { margin: 0 0 .5vh; font-size: 2.6vh; font-weight: 400; color: #9fb3c8; letter-spacing: .1em; text-transform: uppercase; }
+  .dev { display: flex; align-items: baseline; gap: 1.2vw; background: #16212e; border-radius: 1.5vh; padding: 1.4vh 1.6vw; font-size: 3vh; }
+  .dev .name { flex: 1; color: #c9d6e3; }
+  .dev .val { font-size: 4.2vh; font-weight: 300; }
+  .dev .sub { font-size: 2.4vh; color: #9fb3c8; }
+  .heat { color: #ffb067; }
+  #status { position: fixed; bottom: 1.5vh; right: 2vw; font-size: 1.8vh; color: #4d5f73; }
+</style>
+</head>
+<body>
+<header>
+  <div><div id="clock">--:--</div><div id="place"></div></div>
+  <div id="date"></div>
+</header>
+<section id="now">
+  <span class="icon" id="nowIcon"></span>
+  <div>
+    <div id="temp">--°</div>
+    <div id="desc"></div>
+    <div id="details"></div>
+  </div>
+  <div id="home"></div>
+</section>
+<section class="row" id="hours"></section>
+<section class="row" id="days"></section>
+<div id="status"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const LAT = q.get('lat') || '46.61', LON = q.get('lon') || '11.16', PLACE = q.get('place') || 'Lana, Alto Adige';
+const API = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&timezone=auto&forecast_days=6&temperature_unit=celsius&wind_speed_unit=kmh`
+  + '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day'
+  + '&hourly=temperature_2m,weather_code,precipitation_probability,is_day'
+  + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max';
+
+// WMO weather codes (open-meteo.com/en/docs)
+const WMO = {
+  0: ['☀️', 'Sereno'], 1: ['🌤️', 'Poco nuvoloso'], 2: ['⛅', 'Parzialmente nuvoloso'], 3: ['☁️', 'Coperto'],
+  45: ['🌫️', 'Nebbia'], 48: ['🌫️', 'Nebbia con brina'],
+  51: ['🌦️', 'Pioviggine debole'], 53: ['🌦️', 'Pioviggine'], 55: ['🌦️', 'Pioviggine intensa'],
+  56: ['🌧️', 'Pioviggine gelata'], 57: ['🌧️', 'Pioviggine gelata'],
+  61: ['🌧️', 'Pioggia debole'], 63: ['🌧️', 'Pioggia'], 65: ['🌧️', 'Pioggia forte'],
+  66: ['🌧️', 'Pioggia gelata'], 67: ['🌧️', 'Pioggia gelata'],
+  71: ['🌨️', 'Neve debole'], 73: ['🌨️', 'Neve'], 75: ['❄️', 'Neve forte'], 77: ['🌨️', 'Nevischio'],
+  80: ['🌦️', 'Rovesci deboli'], 81: ['🌧️', 'Rovesci'], 82: ['⛈️', 'Rovesci violenti'],
+  85: ['🌨️', 'Rovesci di neve'], 86: ['❄️', 'Forti rovesci di neve'],
+  95: ['⛈️', 'Temporale'], 96: ['⛈️', 'Temporale con grandine'], 99: ['⛈️', 'Temporale con grandine'],
+};
+const icon = (code, day = 1) => (!day && code <= 1) ? '🌙' : (WMO[code] || ['❔'])[0];
+const label = code => (WMO[code] || ['', '—'])[1];
+const $ = id => document.getElementById(id);
+const r = n => Math.round(n);
+
+function tick() {
+  const d = new Date();
+  $('clock').textContent = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  const s = d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('date').textContent = s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function render(w, fetchedAt) {
+  const c = w.current;
+  $('place').textContent = PLACE;
+  $('nowIcon').textContent = icon(c.weather_code, c.is_day);
+  $('temp').textContent = `${r(c.temperature_2m)}°`;
+  $('desc').textContent = label(c.weather_code);
+  $('details').innerHTML = `Percepita ${r(c.apparent_temperature)}° · Vento ${r(c.wind_speed_10m)} km/h · Umidità ${r(c.relative_humidity_2m)}%`
+    + `<br>Oggi <b>${r(w.daily.temperature_2m_max[0])}°</b> / ${r(w.daily.temperature_2m_min[0])}°`
+    + ` · <span class="rain">Pioggia ${w.daily.precipitation_probability_max[0] ?? 0}%</span>`;
+
+  const h = w.hourly, start = h.time.findIndex(t => t > c.time); // next full hour
+  $('hours').innerHTML = h.time.slice(start, start + 12).map((t, i) => `<div class="cell">
+      <span class="muted">${t.slice(11, 16)}</span>
+      <span class="icon">${icon(h.weather_code[start + i], h.is_day[start + i])}</span>
+      ${r(h.temperature_2m[start + i])}°<br><span class="rain">${h.precipitation_probability[start + i] ?? 0}%</span></div>`).join('');
+
+  const d = w.daily;
+  $('days').innerHTML = d.time.slice(0, 5).map((t, i) => {
+    const name = i === 0 ? 'Oggi' : new Date(t + 'T12:00').toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric' });
+    return `<div class="cell"><span class="muted">${name}</span><span class="icon">${icon(d.weather_code[i])}</span>
+      <b>${r(d.temperature_2m_max[i])}°</b> / ${r(d.temperature_2m_min[i])}°
+      <span class="rain"> · ${d.precipitation_probability_max[i] ?? 0}%</span></div>`;
+  }).join('');
+
+  const at = new Date(fetchedAt).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  const stale = Date.now() - fetchedAt > 60 * 60 * 1000;
+  $('status').textContent = `Open-Meteo · aggiornato alle ${at}${stale ? ' · offline' : ''}`;
+}
+
+async function update() {
+  try {
+    const w = await (await fetch(API)).json();
+    if (!w.current) throw new Error(w.reason || 'bad response');
+    localStorage.setItem('weather', JSON.stringify({ w, at: Date.now() }));
+    render(w, Date.now());
+  } catch (e) {
+    const saved = JSON.parse(localStorage.getItem('weather') || 'null'); // offline: keep last data
+    if (saved) render(saved.w, saved.at);
+    else $('status').textContent = 'Meteo non disponibile, nuovo tentativo tra poco';
+  }
+}
+
+// Indoor: thermostats + door sensors from Home Assistant, via the local server (/api/home)
+const one = n => (n == null ? '—' : Number(n).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+async function updateHome() {
+  let d;
+  try { d = await (await fetch('/api/home')).json(); } catch (e) { setTimeout(updateHome, 10000); return; } // server restarting: keep last view
+  const items = d.items.filter(i => i.kind === 'thermostat' || i.class === 'temperature'); // summary; doors and the rest on channel 3
+  $('home').innerHTML = items.length ? '<h2>Casa</h2>' + items.map(i => {
+    if (i.down) return `<div class="dev"><span class="name">${i.name}</span><span class="sub">non disponibile</span></div>`;
+    if (i.kind === 'sensor') return `<div class="dev"><span class="name">${i.name}</span><span class="val">${one(i.value)}°</span></div>`;
+    const sub = i.off ? 'spento' : `→ ${one(i.target)}°${i.heating ? ' <span class="heat">🔥</span>' : ''}`;
+    return `<div class="dev"><span class="name">${i.name}</span><span class="val">${one(i.temp)}°</span><span class="sub">${sub}</span></div>`;
+  }).join('') : '';
+  setTimeout(updateHome, items.length ? 60 * 1000 : 10 * 1000); // Home Assistant still starting after a reboot: ask again soon
+}
+
+tick(); setInterval(tick, 10000);
+updateHome();
+update(); setInterval(update, 15 * 60 * 1000);
+</script>
+</body>
+</html>

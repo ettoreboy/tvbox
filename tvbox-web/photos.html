@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="it" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer"><!-- Google refuses album videos (403) when a referrer is sent -->
+<meta name="google" content="notranslate">
+<title>tvphotos</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none; }
+  body { background: #000 url(splash.png) center no-repeat; } /* the boot splash stays until the first photo */
+  img, video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 2s; }
+  .on { opacity: 1; }
+  #msg { position: absolute; bottom: 4vh; width: 100%; text-align: center; color: #666; font: 3vh system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<img id="a" alt=""><img id="b" alt=""><video id="v" muted playsinline></video>
+<div id="msg"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const DELAY = (Number(q.get('delay')) || 10) * 1000; // seconds per photo
+const SIZE = `=w${Math.round(screen.width * devicePixelRatio)}-h${Math.round(screen.height * devicePixelRatio)}`;
+const msg = document.getElementById('msg');
+const a = document.getElementById('a'), b = document.getElementById('b'), vid = document.getElementById('v');
+vid.muted = true; // videos always play without sound
+let front = null, list = [], videos = new Set(), order = [], pos = -1, timer = null, z = 0;
+
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+async function refresh() {
+  try {
+    const d = await (await fetch('/api/photos')).json();
+    videos = new Set(d.videos || []);
+    if (!d.photos.length || d.photos.join() === list.join()) return;
+    const added = d.photos.filter(p => !list.includes(p));
+    const keep = order.slice(pos + 1).filter(p => d.photos.includes(p));
+    // new photos play next, then the rest of the current round
+    order = order.slice(0, pos + 1).concat(shuffle(added), keep);
+    list = d.photos;
+  } catch (e) { /* server restarting: keep the current list */ }
+}
+
+// fade el in on top of the current one: no dip to black; then hide (and stop) the old one
+function reveal(el) {
+  msg.textContent = '';
+  el.style.zIndex = ++z; el.classList.add('on');
+  const old = front; front = el;
+  if (!old) setTimeout(() => document.body.style.background = '#000', 2000); // first photo is in: drop the splash
+  if (!old || old === el) return;
+  setTimeout(() => {
+    if (old === front) return;
+    old.classList.remove('on');
+    if (old === vid) setTimeout(() => { if (vid !== front) { vid.pause(); vid.removeAttribute('src'); vid.load(); } }, 2100);
+  }, 2000);
+}
+
+function show(step) {
+  clearTimeout(timer);
+  vid.onended = vid.oncanplay = vid.onerror = null; // a skipped video must not pop up (or skip ahead) later
+  if (!list.length) { msg.textContent = "Nessuna foto: aggiungile all'album Google Photos"; timer = setTimeout(() => show(1), 30000); return; }
+  pos += step;
+  if (pos >= order.length) { order = shuffle(list.slice()); pos = 0; }
+  if (pos < 0) pos = order.length - 1;
+  const url = order[pos];
+  if (videos.has(url)) { // 720p copy (=m22) is light for the Pi; fall back to the original (=dv)
+    vid.onerror = () => { if (vid.src.endsWith('=m22')) vid.src = url + '=dv'; else timer = setTimeout(() => show(step || 1), 1000); };
+    vid.oncanplay = () => {
+      vid.oncanplay = null;
+      reveal(vid); vid.play();
+      vid.onended = () => show(1);
+      timer = setTimeout(() => show(1), 5 * 60 * 1000); // safety net if 'ended' never comes
+    };
+    vid.src = url + '=m22';
+    return;
+  }
+  const img = front === a ? b : a;
+  img.onload = () => {
+    reveal(img);
+    const next = order[pos + 1]; if (next && !videos.has(next)) new Image().src = next + SIZE; // preload
+    timer = setTimeout(() => show(1), DELAY);
+  };
+  img.onerror = () => { timer = setTimeout(() => show(step || 1), 5000); }; // offline/removed: skip
+  img.src = url + SIZE;
+}
+
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') show(1);
+  if (e.key === 'ArrowLeft') show(-1);
+});
+
+(async () => { await refresh(); show(1); setInterval(refresh, 30 * 60 * 1000); })();
+</script>
+</body>
+</html>
