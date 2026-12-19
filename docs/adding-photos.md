@@ -8,7 +8,7 @@ The TV shows the photos of one **Google Photos shared album** (for example "TV B
 - **Computer:** go to [photos.google.com](https://photos.google.com), open the album, click **Add photos**.
 - **Family members** can add photos too: in the album, tap **Share** and invite them (they need a Google account).
 
-New photos are shown first; then the slideshow shuffles everything.
+New photos are shown first; then the slideshow shuffles everything. Each photo stays 10 seconds.
 
 ## Fill the album automatically (optional)
 
@@ -21,7 +21,9 @@ Make the album a **live album**: in the Google Photos app, create the album with
 | **1** | Photos |
 | **2** | Weather |
 | **3** | Home (thermostats, door; from Home Assistant) |
+| **4** | News (today's headlines) |
 | **◀ / ▶** (on photos) | Previous / next photo |
+| **▲ / ▼, OK, Back** (on news) | Pick a headline, open it, close it |
 | **Channel up / down** | Switch between channels |
 
 ## If photos don't appear

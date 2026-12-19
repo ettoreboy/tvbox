@@ -3,10 +3,11 @@
 Simple setup to turn a **Raspberry Pi** (connected to a TV) into:
 
 - **Channel 1: Google Photos slideshow** – streams a shared album; nothing is stored on the Pi, add photos from your phone
-- **Channel 2: weather** – a clean full-screen page (Open-Meteo, no account, no ads, no cookie prompts), plus a *Casa* panel with thermostats and door sensors from Home Assistant
+- **Channel 2: weather** – a clean full-screen page (Open-Meteo, no account, no ads, no cookie prompts), plus a *Casa* panel with thermostats and room temperatures from Home Assistant
 - **Home Assistant** (optional, light Container install) – reads your eWeLink / Sonoff Zigbee devices; add future devices from its web UI
 - **Channel 3: Casa** – thermostats, door and other Home Assistant devices you pick with the label `tvbox`
-- **TV remote control** (HDMI CEC) – keys 1/2/3, channel up/down, ◀ ▶ for previous/next photo
+- **Channel 4: Notizie** – today's headlines from ANSA and Il Fatto Quotidiano in one list, split into morning, afternoon and evening; ▲ ▼ and OK on the remote open a headline
+- **TV remote control** (HDMI CEC) – keys 1–4, channel up/down, ◀ ▶ for previous/next photo
 - **LightDM autologin** and **nightly apt updates** (3:00 AM)
 
 <img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/d4b5a55a-e511-41d4-ba2c-474fd319a52e" />
@@ -93,7 +94,7 @@ Then open `http://<RASP_HOST>:8123`, create your account, add the **Sonoff** int
 ./scripts/install-tvbox.sh --ha-token <token>
 ```
 
-Thermostats (`climate.*`) and door/window sensors appear automatically on the weather page and on channel 3 (*Casa*). To choose exactly what channel 3 shows, give entities the label `tvbox` in Home Assistant (sensors, lights and switches work too).
+Thermostats and temperature sensors appear automatically on the weather page; channel 3 (*Casa*) also shows door/window and humidity sensors. To choose exactly what channel 3 shows, give entities the label `tvbox` in Home Assistant (sensors, lights and switches work too).
 
 **8. (Optional) Harden for unattended use**  
 Persistent journal, Wi-Fi power-save off, network watchdog, fake-hwclock. Idempotent; see `--help` for flags:
@@ -121,6 +122,7 @@ This setup uses and builds on the following projects:
 
 - **[Open-Meteo](https://open-meteo.com/)** – free weather API (CC BY 4.0 data), no key needed.
 - **[Home Assistant](https://www.home-assistant.io/)** and **[SonoffLAN](https://github.com/AlexxIT/SonoffLAN)** by AlexxIT – smart home hub and the eWeLink/Sonoff integration.
+- **[ANSA](https://www.ansa.it/)**, **[Il Fatto Quotidiano](https://www.ilfattoquotidiano.it/)** – headlines from their public RSS feeds (titles only).
 - **[labwc](https://labwc.github.io/)** – Wayland compositor used on the Pi for the kiosk session.
 - **[TheDigitalPictureFrame.com](https://www.thedigitalpictureframe.com/)** – Guides and community around Pi-based digital picture frames.
 

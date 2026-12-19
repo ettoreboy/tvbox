@@ -4,6 +4,7 @@
 #   channel 1 = Google Photos shared album slideshow (streamed, nothing stored on the Pi)
 #   channel 2 = weather (Open-Meteo, no API key)
 #   channel 3 = Casa: Home Assistant devices (thermostats, doors; or whatever has the label "tvbox")
+#   channel 4 = Notizie: headlines from ANSA and Il Fatto Quotidiano (RSS)
 # Run from your computer. Requires: sshpass (or use SSH keys and adapt). Idempotent.
 set -e
 
@@ -87,6 +88,7 @@ CHROME="chromium --lang=it --ozone-platform=wayland --kiosk --no-first-run --noe
 PLACE_Q=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$PLACE")
 CH1_CMD="${CHROME} --user-data-dir=${HOME_PI}/.config/tvbox/chromium-photos --app=http://127.0.0.1:8090/photos.html"
 CH3_CMD="${CHROME} --user-data-dir=${HOME_PI}/.config/tvbox/chromium-casa --app=http://127.0.0.1:8090/casa.html"
+CH4_CMD="${CHROME} --user-data-dir=${HOME_PI}/.config/tvbox/chromium-news --app=http://127.0.0.1:8090/news.html"
 CH2_CMD="${CHROME} --user-data-dir=${HOME_PI}/.config/tvbox/chromium-weather \"--app=http://127.0.0.1:8090/weather.html?lat=${LAT}&lon=${LON}&place=${PLACE_Q}\""
 
 echo ""
@@ -110,7 +112,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
 echo ""
 echo "4. Installing tvbox-web (photos + weather pages)..."
 run_remote "mkdir -p ${WEB_DIR} ${HOME_PI}/.config/systemd/user ${HOME_PI}/.config/tvbox ${HOME_PI}/.config/labwc"
-run_scp "$WEB_SRC/server.py" "$WEB_SRC/photos.html" "$WEB_SRC/weather.html" "$WEB_SRC/casa.html" "${RASP_USER}@${RASP_HOST}:${WEB_DIR}/"
+run_scp "$WEB_SRC/server.py" "$WEB_SRC/photos.html" "$WEB_SRC/weather.html" "$WEB_SRC/casa.html" "$WEB_SRC/news.html" "${RASP_USER}@${RASP_HOST}:${WEB_DIR}/"
 run_scp "$WEB_SRC/tvbox-web.service" "${RASP_USER}@${RASP_HOST}:${HOME_PI}/.config/systemd/user/"
 if [ -n "$ALBUM_URL" ]; then
   printf '%s\n' "$ALBUM_URL" | run_remote "cat > ${HOME_PI}/.config/tvbox/gphotos-album"
@@ -125,13 +127,15 @@ fi
 run_remote "${USER_ENV}; systemctl --user daemon-reload && systemctl --user enable tvbox-web.service >/dev/null 2>&1 && systemctl --user restart tvbox-web.service && sleep 1 && systemctl --user is-active tvbox-web.service"
 
 echo ""
-echo "5. Channels 1 (photos), 2 (weather) and 3 (casa) in ${CFG}..."
-run_remote "touch ${CFG} && sed -i -E '/^[123](_[a-z]+)?=/d' ${CFG}"
+echo "5. Channels 1 (photos), 2 (weather), 3 (casa) and 4 (news) in ${CFG}..."
+run_remote "touch ${CFG} && sed -i -E '/^[1234](_[a-z]+)?=/d' ${CFG}"
 # Start only if not already running: at boot the CEC switcher looks before labwc's window is up.
 running() { echo "pgrep -f '^/usr/lib/chromium/chromium .*chromium-$1' >/dev/null ||"; }
 printf '%s\n' "1=tvphotos" "1_start=$(running photos) ${CH1_CMD}" "1_left=wtype -k Left" "1_right=wtype -k Right" \
   "2=tvweather" "2_start=$(running weather) ${CH2_CMD}" \
-  "3=tvcasa" "3_start=$(running casa) ${CH3_CMD}" | run_remote "cat >> ${CFG}"
+  "3=tvcasa" "3_start=$(running casa) ${CH3_CMD}" \
+  "4=tvnews" "4_start=$(running news) ${CH4_CMD}" \
+  "4_up=wtype -k Up" "4_down=wtype -k Down" "4_select=wtype -k Return" "4_back=wtype -k Escape" | run_remote "cat >> ${CFG}"
 
 echo ""
 echo "6. labwc session: window rules + autostart channel 1..."
@@ -165,4 +169,4 @@ run_remote "sudo systemctl restart cec-channel.service 2>/dev/null && echo '   r
 
 echo ""
 echo "=== Done. Reboot the Pi (sudo reboot) to start channel 1. ==="
-echo "    Add photos: Google Photos album shared via the link above. Remote: 1 = photos, 2 = weather, 3 = casa."
+echo "    Add photos: Google Photos album shared via the link above. Remote: 1 = photos, 2 = weather, 3 = casa, 4 = news."

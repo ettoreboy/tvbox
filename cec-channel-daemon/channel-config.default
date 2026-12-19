@@ -1,8 +1,8 @@
 # CEC channel switcher config (channel-to-app mapping)
-# Copied to ~/.config/tvbox/channel-config on the Pi; install-tvbox.sh writes channels 1 and 2.
+# Copied to ~/.config/tvbox/channel-config on the Pi; install-tvbox.sh writes channels 1 to 4.
 # Format: N=window id (Wayland app_id or window title), optional N_start=command to run if no window.
-# Context keys: N_left=cmd, N_right=cmd (runs 'cmd' when channel N is active).
-# Remote: number keys 1–9 jump to channel; channel up/down rotate through these.
+# Context keys: N_left, N_right, N_up, N_down, N_select (OK), N_back = cmd, run when channel N is active.
+# Remote: number keys 1–9 jump to channel; channel up/down rotate through these; arrows/OK/back go to the page.
 #
 # Channel 1: Google Photos slideshow (Chromium page titled "tvphotos", started by labwc autostart)
 1=tvphotos
@@ -18,3 +18,12 @@
 # Channel 3: Casa, Home Assistant devices (Chromium page titled "tvcasa", started on first key press)
 3=tvcasa
 3_start=pgrep -f '^/usr/lib/chromium/chromium .*chromium-casa' >/dev/null || chromium --lang=it --ozone-platform=wayland --kiosk --no-first-run --noerrdialogs --disable-notifications --disable-features=Translate --password-store=basic --user-data-dir=/home/admin/.config/tvbox/chromium-casa --app=http://127.0.0.1:8090/casa.html
+#
+# Channel 4: news headlines (Chromium page titled "tvnews", started on first key press)
+4=tvnews
+4_start=pgrep -f '^/usr/lib/chromium/chromium .*chromium-news' >/dev/null || chromium --lang=it --ozone-platform=wayland --kiosk --no-first-run --noerrdialogs --disable-notifications --disable-features=Translate --password-store=basic --user-data-dir=/home/admin/.config/tvbox/chromium-news --app=http://127.0.0.1:8090/news.html
+# Arrows move through the headlines, OK opens one, back closes it
+4_up=wtype -k Up
+4_down=wtype -k Down
+4_select=wtype -k Return
+4_back=wtype -k Escape

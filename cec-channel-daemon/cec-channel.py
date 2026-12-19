@@ -20,16 +20,19 @@ def log(msg: str) -> None:
     print(msg, flush=True)
 
 
-def load_config() -> tuple[dict, dict, dict, dict, int]:
-    """Load channel-config. Returns (channel_app, channel_start, channel_left, channel_right, max_channel)."""
+CONTEXT_KEYS = ("left", "right", "up", "down", "select", "back")
+
+
+def load_config() -> tuple[dict, dict, dict, int]:
+    """Load channel-config. Returns (channel_app, channel_start, channel_keys, max_channel);
+    channel_keys[N][key] = command for N_left/N_right/N_up/N_down/N_select/N_back."""
     channel_app = {}
     channel_start = {}
-    channel_left = {}
-    channel_right = {}
+    channel_keys = {}
     max_channel = 0
 
     if not os.path.isfile(CONFIG_FILE):
-        return channel_app, channel_start, channel_left, channel_right, max_channel
+        return channel_app, channel_start, channel_keys, max_channel
 
     with open(CONFIG_FILE) as f:
         for raw in f:
@@ -46,15 +49,13 @@ def load_config() -> tuple[dict, dict, dict, dict, int]:
                 max_channel = max(max_channel, n)
             elif m := re.match(r"^(\d+)_start$", key):
                 channel_start[m.group(1)] = val
-            elif m := re.match(r"^(\d+)_left$", key):
-                channel_left[m.group(1)] = val
-            elif m := re.match(r"^(\d+)_right$", key):
-                channel_right[m.group(1)] = val
+            elif m := re.match(rf"^(\d+)_({'|'.join(CONTEXT_KEYS)})$", key):
+                channel_keys.setdefault(m.group(1), {})[m.group(2)] = val
 
     if max_channel == 0 and "1" in channel_app:
         max_channel = 1
 
-    return channel_app, channel_start, channel_left, channel_right, max_channel
+    return channel_app, channel_start, channel_keys, max_channel
 
 
 def show_channel_osd(num: str, app_id: str) -> None:
@@ -127,6 +128,10 @@ def parse_key_line(line: str) -> str | None:
         return "up"
     if "key pressed: down" in line:
         return "down"
+    if "key pressed: select" in line:
+        return "select"
+    if "key pressed: exit" in line or "key pressed: backward" in line:
+        return "back"
 
     # Digits 0-9 (cec-client format: "key pressed: 2 (22, 0)" or "key pressed: 1 (21)")
     for n in "1", "2", "3", "4", "5", "6", "7", "8", "9", "0":
@@ -139,7 +144,7 @@ def parse_key_line(line: str) -> str | None:
 def main() -> None:
     log(f"started (parser {CEC_PARSER_VERSION})")
 
-    channel_app, channel_start, channel_left, channel_right, max_channel = load_config()
+    channel_app, channel_start, channel_keys, max_channel = load_config()
     if max_channel == 0:
         print(f"error: no channels in {CONFIG_FILE}", file=sys.stderr)
         sys.exit(1)
@@ -198,8 +203,7 @@ def main() -> None:
                         max_channel,
                         channel_app,
                         channel_start,
-                        channel_left,
-                        channel_right,
+                        channel_keys,
                     )
                 elif os.environ.get("CEC_DEBUG") and "key" in line and "press" in line:
                     log(f"unparsed: {line[:100]}")
@@ -224,38 +228,51 @@ def on_key(
     max_channel: int,
     channel_app: dict,
     channel_start: dict,
-    channel_left: dict,
-    channel_right: dict,
+    channel_keys: dict,
 ) -> str:
     """Handle key. Returns new current_channel."""
+    cmd = channel_keys.get(current_channel, {}).get(key)
+    if cmd:  # the channel handles this key itself (e.g. photos: left/right; news: up/down/select/back)
+        log(f"channel {current_channel}: {key} -> {cmd}")
+        subprocess.Popen(cmd, shell=True)
+        return current_channel
     if key in "123456789":
         focus_channel(key, channel_app, channel_start)
         return key
     if key == "0":
         focus_channel("1", channel_app, channel_start)
         return "1"
-    if key in ("channelup", "chup", "up"):
+    if key in ("channelup", "chup"):  # arrows are for the pages (N_up/N_down), not channel switching
         n = int(current_channel)
         next_n = (n % max_channel) + 1
         focus_channel(str(next_n), channel_app, channel_start)
         return str(next_n)
-    if key in ("channeldown", "chdown", "down"):
+    if key in ("channeldown", "chdown"):
         n = int(current_channel)
         next_n = max_channel if n <= 1 else n - 1
         focus_channel(str(next_n), channel_app, channel_start)
         return str(next_n)
-    if key == "left":
-        cmd = channel_left.get(current_channel)
-        if cmd:
-            log(f"channel {current_channel}: left -> {cmd}")
-            subprocess.Popen(cmd, shell=True)
-    elif key == "right":
-        cmd = channel_right.get(current_channel)
-        if cmd:
-            log(f"channel {current_channel}: right -> {cmd}")
-            subprocess.Popen(cmd, shell=True)
     return current_channel
 
 
+def selftest() -> None:
+    import tempfile
+    global CONFIG_FILE
+    assert parse_key_line("TRAFFIC: [ 1] key pressed: select (0) current(ff)") == "select"
+    assert parse_key_line("key pressed: exit (d) current(ff)") == "back"
+    assert parse_key_line("key pressed: channel up (30)") == "channelup"
+    assert parse_key_line("key pressed: 4 (24)") == "4"
+    with tempfile.NamedTemporaryFile("w", suffix=".cfg", delete=False) as f:
+        f.write("1=tvphotos\n1_left=wtype -k Left\n4=tvnews\n4_up=wtype -k Up\n4_select=wtype -k Return\n4_bogus=x\n")
+    CONFIG_FILE = f.name
+    app, start, keys, top = load_config()
+    os.unlink(f.name)
+    assert top == 4 and keys == {"1": {"left": "wtype -k Left"}, "4": {"up": "wtype -k Up", "select": "wtype -k Return"}}, keys
+    print("selftest ok")
+
+
 if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        selftest()
+        sys.exit(0)
     main()

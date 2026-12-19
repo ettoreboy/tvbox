@@ -18,7 +18,7 @@ So: **remote key → channel → focus full-screen window (or start then focus)*
 | **0**             | Jump to channel 1                                            |
 | **Channel up**    | Next channel (rotate: 1→2→3→1…)                             |
 | **Channel down**  | Previous channel (rotate: …3→2→1→3)                          |
-| **Left / Right**  | Run channel-specific command (e.g. `1_left=wtype -k Left`)   |
+| **Arrows / OK / Back** | Sent to the page of the current channel, if it uses them (photos: ◀ ▶; news: ▲ ▼, OK, Back) |
 
 When you switch channel, the **channel number and app name** are shown briefly on screen (via `notify-send`). With **dunst** you can put the notification top-left: in `~/.config/dunst/dunst.conf` set `origin = top-left`, `geometry = 0x0+10+10`, then restart dunst.
 
@@ -41,14 +41,15 @@ It is enabled by the install script and starts automatically after boot when the
 - **Format**: one line per channel, key=value:
   - `N=app_id` — channel N (1, 2, 3, …) focuses the window with this app_id (or title).
   - `N_start=command` — optional: run this command if the window is not found (e.g. launch the app).
-  - `N_left=command`, `N_right=command` — optional: run when left/right is pressed while channel N is active (e.g. `1_left=wtype -k Left` for previous photo).
+  - `N_left`, `N_right`, `N_up`, `N_down`, `N_select` (OK), `N_back` `=command` — optional: run when that key is pressed while channel N is active (e.g. `1_left=wtype -k Left` for previous photo, `4_select=wtype -k Return` to open a headline).
 
-Channels 1, 2 and 3 are written by `install-tvbox.sh`. Both are full-screen Chromium pages served by `tvbox-web` on the Pi; the switcher finds them by page title:
+Channels 1 to 4 are written by `install-tvbox.sh`. All are full-screen Chromium pages served by `tvbox-web` on the Pi; the switcher finds them by page title:
 
 ```
 1=tvphotos      # Google Photos slideshow (1_left / 1_right = previous / next photo)
 2=tvweather     # weather (Open-Meteo)
 3=tvcasa        # home devices from Home Assistant
+4=tvnews        # today's headlines (ANSA, Il Fatto Quotidiano; 4_up/4_down/4_select/4_back)
 ```
 
 Add more channels by editing `~/.config/tvbox/channel-config` by hand (`N=`, `N_start=`).

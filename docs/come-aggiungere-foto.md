@@ -8,7 +8,7 @@ La TV mostra le foto di un **album condiviso di Google Photos** (per esempio "TV
 - **Computer:** vai su [photos.google.com](https://photos.google.com), apri l'album, clicca **Aggiungi foto**.
 - **Familiari** possono aggiungere foto: nell'album tocca **Condividi** e invitali (serve un account Google).
 
-Le foto nuove vengono mostrate per prime, poi la presentazione mescola tutto.
+Le foto nuove vengono mostrate per prime, poi la presentazione mescola tutto. Ogni foto resta 10 secondi.
 
 ## Riempire l'album in automatico (facoltativo)
 
@@ -21,7 +21,9 @@ Rendi l'album un **album live**: nell'app Google Foto crea l'album con **Selezio
 | **1** | Foto |
 | **2** | Meteo |
 | **3** | Casa (termostati, porta; da Home Assistant) |
+| **4** | Notizie (titoli di oggi) |
 | **◀ / ▶** (sulle foto) | Foto precedente / successiva |
+| **▲ / ▼, OK, Indietro** (sulle notizie) | Scegli un titolo, aprilo, chiudilo |
 | **Canale su / giù** | Cambia canale |
 
 ## Se le foto non compaiono

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="it" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<title>tvnews</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0e1621; color: #e8eef5; overflow: hidden; cursor: none;
+    font-family: system-ui, "Noto Sans", sans-serif; }
+  body { display: grid; grid-template-rows: auto 1fr; padding: 3vh 5vw 5vh; box-sizing: border-box; gap: 2vh; height: 100vh; }
+  header { display: flex; justify-content: space-between; align-items: baseline; }
+  h1 { margin: 0; font-size: 5vh; font-weight: 300; }
+  #clock { font-size: 4vh; color: #9fb3c8; }
+  main { display: flex; flex-direction: column; min-height: 0; }
+  h2 { margin: 1.5vh 0 .5vh; font-size: 2.6vh; font-weight: 600; color: #ffd76a; text-transform: uppercase; letter-spacing: .12em; }
+  /* each part of the day gets an equal share of the screen; what doesn't fit fades out */
+  ul { list-style: none; margin: 0; padding: 0; flex: 1 1 0; min-height: 0; overflow: hidden;
+    -webkit-mask-image: linear-gradient(#000 85%, transparent); }
+  li { display: grid; grid-template-columns: 7vw 1fr 14vw; align-items: baseline; gap: 1.5vw;
+    padding: 1.1vh 1vw; border-top: 1px solid #1d2a38; border-radius: 1vh; }
+  li.sel { background: #24405e; border-top-color: transparent; }
+  li { scroll-margin: 4vh 0 9vh; } /* a selected headline stays clear of the faded bottom edge */
+  li:first-child { border-top: 0; }
+  time { color: #6b7e93; font-size: 3.2vh; font-variant-numeric: tabular-nums; }
+  .t { font-size: 3.7vh; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .src { font-size: 2.6vh; text-align: right; color: #8cc4ff; }
+  .src.fatto { color: #ff9a8a; }
+  .none { font-size: 3vh; color: #6b7e93; }
+  #detail { display: none; position: fixed; inset: 4vh 6vw; background: #16212e; border-radius: 2.5vh;
+    padding: 5vh 4vw; overflow-y: auto; scrollbar-width: none; box-shadow: 0 0 0 100vmax #0009; }
+  #detail.open { display: block; }
+  #d-meta { font-size: 2.6vh; color: #8cc4ff; }
+  #d-title { margin: 1.5vh 0 3vh; font-size: 4.6vh; font-weight: 500; line-height: 1.2; }
+  #d-body p { margin: 0 0 2vh; font-size: 3.2vh; line-height: 1.45; color: #c9d6e3; }
+  #status { position: fixed; bottom: 1.5vh; right: 2vw; font-size: 1.8vh; color: #4d5f73; }
+</style>
+</head>
+<body>
+<header><h1>Notizie</h1><div id="clock"></div></header>
+<main id="list"></main>
+<div id="detail"><div id="d-meta"></div><h3 id="d-title"></h3><div id="d-body"></div></div>
+<div id="status"></div>
+<script>
+const $ = id => document.getElementById(id);
+const hm = d => d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+const isToday = ts => new Date(ts * 1000).toDateString() === new Date().toDateString();
+const PARTS = ['Mattina', 'Pomeriggio', 'Sera'];
+const part = ts => { const h = new Date(ts * 1000).getHours(); return h < 13 ? 'Mattina' : h < 19 ? 'Pomeriggio' : 'Sera'; };
+
+function el(tag, text, cls) {  // headlines come from outside: text only, never innerHTML
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+
+let data = null, items = [], sel = -1, lastKey = 0;
+const busy = () => Date.now() - lastKey < 120000;  // remote used in the last 2 min: don't re-render under the viewer
+
+async function update() {
+  try { data = await (await fetch('/api/news')).json(); } catch (e) { return; } // server restarting: keep last view
+  if (!busy()) render();
+}
+
+function render() {
+  const d = data;
+  if (!d) return;
+  sel = -1;
+  // all sources in one list, newest first; server refreshes every 10 min, so drop yesterday's at midnight
+  items = d.sources.flatMap(s => s.items.map(i => ({ ...i, src: s.name })))
+    .filter(i => isToday(i.time)).sort((a, b) => b.time - a.time)
+    .sort((a, b) => PARTS.indexOf(part(a.time)) - PARTS.indexOf(part(b.time)));  // day reads top to bottom; newest first within a part
+  const out = [];
+  let ul;
+  for (const i of items) {
+    if (!ul || ul.dataset.part !== part(i.time)) {
+      ul = el('ul');
+      ul.dataset.part = part(i.time);
+      out.push(el('h2', part(i.time)), ul);
+    }
+    const li = el('li');
+    li.append(el('time', hm(new Date(i.time * 1000))), el('span', i.title, 't'),
+      el('span', i.src, i.src.startsWith('Il Fatto') ? 'src fatto' : 'src'));
+    ul.append(li);
+  }
+  $('list').replaceChildren(...(out.length ? out : [el('div', 'Ancora nessun titolo oggi', 'none')]));
+  $('status').textContent = '▲▼ scegli · OK apri · ' + d.sources.map(s => s.name).join(' · ') + ' · aggiornato alle ' + hm(new Date());
+}
+
+// TV remote (via the CEC switcher: arrows, OK = Enter, back = Escape)
+const lis = () => [...document.querySelectorAll('li')];  // same order as items
+const isOpen = () => $('detail').classList.contains('open');
+
+function select(n) {
+  const all = lis();
+  if (!all.length) return;
+  sel = Math.max(0, Math.min(all.length - 1, n));
+  all.forEach((li, k) => li.classList.toggle('sel', k === sel));
+  all[sel].scrollIntoView({ block: 'nearest' });
+}
+
+function openDetail() {
+  const i = items[sel];
+  if (!i) return;
+  $('d-meta').textContent = hm(new Date(i.time * 1000)) + ' · ' + i.src;
+  $('d-title').textContent = i.title;
+  $('d-body').replaceChildren(...(i.text || 'Il giornale non dà altro testo per questa notizia.').split('\n').map(p => el('p', p)));
+  $('detail').scrollTop = 0;
+  $('detail').classList.add('open');
+}
+
+addEventListener('keydown', e => {
+  lastKey = Date.now();
+  if (isOpen()) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp')
+      $('detail').scrollBy({ top: (e.key === 'ArrowDown' ? 1 : -1) * innerHeight * 0.4, behavior: 'smooth' });
+    else if (e.key === 'Enter' || e.key === 'Escape') $('detail').classList.remove('open');
+    return;
+  }
+  if (e.key === 'ArrowDown') select(sel + 1);
+  else if (e.key === 'ArrowUp') select(sel - 1);
+  else if (e.key === 'Enter') sel < 0 ? select(0) : openDetail();
+  else if (e.key === 'Escape') render();
+});
+
+// left alone for 2 min: close the article and go back to the live list
+setInterval(() => { if (!busy() && (sel >= 0 || isOpen())) { $('detail').classList.remove('open'); render(); } }, 10000);
+
+function tick() { $('clock').textContent = hm(new Date()); }
+
+tick(); setInterval(tick, 10000);
+update(); setInterval(update, 10 * 60 * 1000);
+</script>
+</body>
+</html>
