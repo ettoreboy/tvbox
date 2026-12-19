@@ -1,65 +1,24 @@
-# How the picture frame setup works (English)
-
-A short overview of what runs on the Raspberry Pi and how the pieces fit together.
-
----
+# How the TV Box works (English)
 
 ## What you see on the TV
 
-- **Picframe** shows a **slideshow of photos** on the TV.
-- It only uses **photos** (no video).
-- Photos are taken from **one folder**: **Pictures** in the Pi user's home directory.
+Two full-screen "channels", switched with the TV remote (HDMI CEC, see [cec-channel-switcher.md](cec-channel-switcher.md)):
 
-Anything you put in that **Pictures** folder appears in the slideshow. Add or remove files there to change what's on the TV.
+1. **Photos:** a slideshow of a Google Photos shared album. Each photo is loaded straight from Google at the TV's size; nothing is stored on the box.
+2. **Weather:** current conditions, the next 12 hours and 5 days, from [Open-Meteo](https://open-meteo.com) (no account, no ads, no cookie prompts).
 
----
+## What runs on the Raspberry Pi
 
-## Where photos live
+| Piece | What it does |
+|-------|--------------|
+| **labwc + LightDM autologin** | Starts the screen session on boot, no login prompt. |
+| **tvbox-web** (`127.0.0.1:8090`, only reachable from the Pi itself) | Serves the photos and weather pages, and reads the album's photo list every 30 minutes. It keeps the last good list, so a Wi-Fi drop or a reboot without internet doesn't blank the TV. |
+| **Chromium** (two kiosk windows) | Shows the two pages full screen. Channel 1 starts on boot, channel 2 on the first press of key 2. |
+| **cec-channel** | Listens to the TV remote and brings the right window to the front. |
+| **Nightly updates** (3:00 AM) | `apt` update and upgrade. |
 
-- On the Pi, the path is: **`/home/<user>/Pictures`** (often `admin` or `pi`).
-- That folder is:
-  - The **only** folder Picframe uses for the slideshow.
-  - The same folder you see when you use the **browser file manager** or the **network share**.
+## Where the photos live
 
-So: **one folder = what's on the TV.**
+In Google Photos only. The album link is stored on the Pi in `~/.config/tvbox/gphotos-album`; to change album, run `./scripts/install-tvbox.sh -a <new link>`.
 
----
-
-## How you add or remove photos
-
-You have two main options:
-
-1. **FileBrowser (browser)**  
-   - Open **`http://<Pi-IP-or-name>:8080`** on any device.  
-   - Log in with the same user/password as the Pi (or the one the installer set for FileBrowser).  
-   - Open the **Pictures** folder and upload or delete files.  
-   - Easiest for most people.
-
-2. **Samba (network share)**  
-   - From Mac: **Go → Connect to Server** → `smb://<Pi-IP-or-name>`.  
-   - From Windows: **File Explorer** → `\\<Pi-IP-or-name>`.  
-   - Log in, then open **Pictures** and copy/delete photos as in a normal folder.
-
-Step-by-step instructions: [Adding photos](adding-photos.md) (English) and [Come aggiungere foto](come-aggiungere-foto.md) (Italian).
-
----
-
-## Controlling the slideshow (Picframe web UI)
-
-- Picframe has a small **web control** on port **9000**.  
-- Open **`http://<Pi-IP-or-name>:9000`** in a browser to pause, play, or change slideshow settings (if the installer enabled it).
-- The **slideshow itself** only reads from the **Pictures** folder; the web UI just controls how it's shown.
-
----
-
-## Summary
-
-| Thing | What it does |
-|-------|------------------|
-| **Picframe** | Shows the photo slideshow on the TV. Reads only from **Pictures**. |
-| **Pictures folder** | The only folder used for the slideshow. Add/remove photos here. |
-| **FileBrowser (port 8080)** | Web file manager to upload/delete files in **Pictures** (and the rest of the home folder). |
-| **Samba** | Network share so you can open the Pi's home (and **Pictures**) from Mac/Windows. |
-| **Picframe web UI (port 9000)** | Web page to control the slideshow (pause, play, settings). |
-
-All of this runs on the **Raspberry Pi**. You use your computer or phone (browser or network) to manage the **Pictures** folder; the TV just shows whatever is in that folder.
+How to add photos: [Adding photos](adding-photos.md) · [Come aggiungere foto](come-aggiungere-foto.md).

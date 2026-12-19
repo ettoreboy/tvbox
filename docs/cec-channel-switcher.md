@@ -1,6 +1,6 @@
 # CEC + HDMI channel switcher
 
-Use the **TV remote** (HDMI CEC) to switch between full-screen “channels” on the TV Box (e.g. photo frame, weather). You can use **number keys** (1, 2, 3, …) or **channel up / channel down** to rotate through the configured full-screen apps.
+Use the **TV remote** (HDMI CEC) to switch between full-screen “channels” on the TV Box (1 = Google Photos slideshow, 2 = weather). You can use **number keys** (1, 2, 3, …) or **channel up / channel down** to rotate through the configured full-screen apps.
 
 ## How it works
 
@@ -41,23 +41,16 @@ It is enabled by the install script and starts automatically after boot when the
 - **Format**: one line per channel, key=value:
   - `N=app_id` — channel N (1, 2, 3, …) focuses the window with this app_id (or title).
   - `N_start=command` — optional: run this command if the window is not found (e.g. launch the app).
-  - `N_left=command`, `N_right=command` — optional: run when left/right is pressed while channel N is active (e.g. `1_left=wtype -k Left` for Picframe prev/next).
+  - `N_left=command`, `N_right=command` — optional: run when left/right is pressed while channel N is active (e.g. `1_left=wtype -k Left` for previous photo).
 
-Default config (deployed by `install-cec-channel.sh` when none exists) has one channel:
+Channels 1 and 2 are written by `install-tvbox.sh`. Both are full-screen Chromium pages served by `tvbox-web` on the Pi; the switcher finds them by page title:
 
 ```
-1=picframe
+1=tvphotos      # Google Photos slideshow (1_left / 1_right = previous / next photo)
+2=tvweather     # weather (Open-Meteo)
 ```
 
-To add the **weather channel** (full-screen wttr.in, e.g. Lana, Bolzano), use the separate app script:
-
-```bash
-./scripts/install-weather-channel.sh [HOST] [USER] [PASSWORD]
-# Optional: different location
-./scripts/install-weather-channel.sh -l "Milan,Italy"
-```
-
-That script installs Chromium and appends `2=weather` and `2_start=chromium --app="https://wttr.in/..."` to your channel-config. You can also edit `~/.config/tvbox/channel-config` by hand to add or change channels.
+Add more channels by editing `~/.config/tvbox/channel-config` by hand (`N=`, `N_start=`).
 
 **CEC device name (TV list):** The name shown on the TV (e.g. Anynet+ “Discover devices”) defaults to the Pi’s **hostname** (e.g. `tvbox`), or `tvbox` if hostname is not available (max 14 characters). Override by setting `CEC_OSD_NAME` in the service (e.g. in the unit file or via `Environment=CEC_OSD_NAME=MyFrame`).
 
@@ -69,7 +62,7 @@ The daemon runs as a system service and logs to the **system journal**. From you
 ssh admin@tvbox.local 'journalctl -u cec-channel.service -f'
 ```
 
-Logs are minimal: startup line, key name when you press a button (e.g. `key: 1`, `key: channel up`), and the result (e.g. `channel 1: picframe (ok)`). No cec-client debug output.
+Logs are minimal: startup line, key name when you press a button (e.g. `key: 1`, `key: channel up`), and the result (e.g. `channel 1: tvphotos (ok)`). No cec-client debug output.
 
 ## Requirements
 
@@ -77,7 +70,6 @@ Logs are minimal: startup line, key name when you press a button (e.g. `key: 1`,
 - **libCEC** and **cec-client** (Debian: `cec-utils`)
 - **wlrctl** (for `wlrctl window focus`); may need to be built from source on Raspberry Pi OS
 - **notify-send** (Debian: `libnotify-bin`) for the on-screen channel label; optional **dunst** for a notification daemon and top-left position
-- For the weather channel (optional): run `install-weather-channel.sh`; it installs **Chromium** and needs network for wttr.in
 - Pi must be the **active HDMI source** on the TV for the remote to send keys to the Pi
 
 ## Troubleshooting
@@ -95,7 +87,7 @@ Logs are minimal: startup line, key name when you press a button (e.g. `key: 1`,
   ```bash
   ssh admin@tvbox.local 'journalctl -u cec-channel.service -f'
   ```
-  Then press 1 on the remote; you should see `key: 1` and `channel 1: picframe (ok)` (or similar).
+  Then press 1 on the remote; you should see `key: 1` and `channel 1: tvphotos (ok)` (or similar).
 
 If the service is stopped and you still get EBUSY, ensure no other application (e.g. Kodi, another CEC script) is using CEC. Only one CEC client can be active on the Pi.
 
@@ -160,11 +152,4 @@ If the TV's Anynet+ **Discover devices** / device list stays empty:
 # or: RASP_HOST=... RASP_USER=... RASP_PASS=... ./scripts/install-cec-channel.sh
 ```
 
-**Weather channel** (adds channel 2, installs Chromium, location Lana/Bolzano by default):
-
-```bash
-./scripts/install-weather-channel.sh [HOST] [USER] [PASSWORD]
-./scripts/install-weather-channel.sh -l "Milan,Italy"   # other location
-```
-
-The CEC script installs dependencies (cec-utils, wlrctl, libnotify-bin), the daemon, a minimal default config (1=picframe), and the system service. Use the app scripts for additional channels.
+The CEC script installs dependencies (cec-utils, wlrctl, libnotify-bin), the daemon, the default config (1 = photos, 2 = weather) and the system service. The channels themselves come from `./scripts/install-tvbox.sh`.

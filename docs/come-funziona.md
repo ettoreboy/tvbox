@@ -1,65 +1,24 @@
-# Come funziona il quadro (Italiano)
+# Come funziona il TV Box (Italiano)
 
-Una breve guida su cosa gira sul Raspberry Pi e come si collegano le parti.
+## Cosa si vede sulla TV
 
----
+Due "canali" a schermo intero, cambiati con il telecomando della TV (HDMI CEC, vedi [cec-channel-switcher.md](cec-channel-switcher.md)):
 
-## Cosa vedi sulla TV
+1. **Foto:** presentazione di un album condiviso di Google Photos. Ogni foto viene caricata direttamente da Google alla misura della TV; sul box non si salva niente.
+2. **Meteo:** condizioni attuali, prossime 12 ore e 5 giorni, da [Open-Meteo](https://open-meteo.com) (niente account, pubblicità o richieste di cookie).
 
-- **Picframe** mostra uno **slideshow di foto** sulla TV.
-- Usa solo **foto** (niente video).
-- Le foto vengono da **una sola cartella**: **Pictures** nella home dell’utente sul Pi.
+## Cosa gira sul Raspberry Pi
 
-Tutto quello che metti in **Pictures** compare nello slideshow. Aggiungi o togli file lì per cambiare cosa si vede in TV.
+| Componente | Cosa fa |
+|------------|---------|
+| **labwc + login automatico LightDM** | Avvia la sessione video all'accensione, senza login. |
+| **tvbox-web** (`127.0.0.1:8090`, raggiungibile solo dal Pi stesso) | Serve le pagine foto e meteo e legge l'elenco delle foto dell'album ogni 30 minuti. Tiene l'ultimo elenco valido, così un calo del Wi-Fi o un riavvio senza internet non lasciano la TV nera. |
+| **Chromium** (due finestre kiosk) | Mostra le due pagine a schermo intero. Il canale 1 parte all'accensione, il canale 2 alla prima pressione del tasto 2. |
+| **cec-channel** | Ascolta il telecomando e porta in primo piano la finestra giusta. |
+| **Aggiornamenti notturni** (ore 3:00) | `apt` update e upgrade. |
 
----
+## Dove sono le foto
 
-## Dove stanno le foto
+Solo su Google Photos. Il link dell'album è salvato sul Pi in `~/.config/tvbox/gphotos-album`; per cambiare album esegui `./scripts/install-tvbox.sh -a <nuovo link>`.
 
-- Sul Pi il percorso è: **`/home/<utente>/Pictures`** (spesso `admin` o `pi`).
-- Quella cartella è:
-  - L’**unica** che Picframe usa per lo slideshow.
-  - La stessa che vedi quando usi il **file manager dal browser** o la **condivisione di rete**.
-
-Quindi: **una cartella = cosa vedi in TV.**
-
----
-
-## Come aggiungi o togli foto
-
-Hai due modi principali:
-
-1. **FileBrowser (browser)**  
-   - Apri **`http://<IP-o-nome-del-Pi>:8080`** da qualsiasi dispositivo.  
-   - Accedi con lo stesso utente/password del Pi (o quello impostato dall’installatore per FileBrowser).  
-   - Apri la cartella **Pictures** e carica o elimina file.  
-   - È il modo più semplice per la maggior parte delle persone.
-
-2. **Samba (rete)**  
-   - Da Mac: **Vai → Connetti al server** → `smb://<IP-o-nome-del-Pi>`.  
-   - Da Windows: **Esplora file** → `\\<IP-o-nome-del-Pi>`.  
-   - Accedi, apri **Pictures** e copia/elimina foto come in una cartella normale.
-
-I passaggi dettagliati sono in **[Come aggiungere foto](come-aggiungere-foto.md)** (italiano) e **[Adding photos](adding-photos.md)** (inglese).
-
----
-
-## Controllare lo slideshow (Picframe web UI)
-
-- Picframe ha un **pannello di controllo web** sulla porta **9000**.  
-   - Apri **`http://<IP-o-nome-del-Pi>:9000`** nel browser per mettere in pausa, avviare o cambiare le impostazioni dello slideshow (se l’installatore l’ha attivato).
-- Lo **slideshow** legge solo dalla cartella **Pictures**; il pannello web serve solo a controllare come viene mostrato.
-
----
-
-## Riassunto
-
-| Cosa | A cosa serve |
-|------|------------------|
-| **Picframe** | Mostra lo slideshow di foto sulla TV. Legge solo da **Pictures**. |
-| **Cartella Pictures** | È l’unica usata per lo slideshow. Aggiungi/togli foto qui. |
-| **FileBrowser (porta 8080)** | File manager dal browser per caricare/eliminare file in **Pictures** (e nel resto della home). |
-| **Samba** | Condivisione di rete per aprire la home del Pi (e **Pictures**) da Mac/Windows. |
-| **Picframe web UI (porta 9000)** | Pagina web per controllare lo slideshow (pausa, play, impostazioni). |
-
-Tutto gira sul **Raspberry Pi**. Tu usi computer o telefono (browser o rete) per gestire la cartella **Pictures**; la TV mostra semplicemente quello che c’è in quella cartella.
+Come aggiungere foto: [Adding photos](adding-photos.md) · [Come aggiungere foto](come-aggiungere-foto.md).

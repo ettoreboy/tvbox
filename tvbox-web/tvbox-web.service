@@ -1,0 +1,12 @@
+[Unit]
+Description=tvbox web pages (Google Photos slideshow + weather) on 127.0.0.1:8090
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.local/share/tvbox-web/server.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

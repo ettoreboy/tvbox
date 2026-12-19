@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="it" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<title>tvphotos</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none; }
+  img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 2s; }
+  img.on { opacity: 1; }
+  #msg { position: absolute; bottom: 4vh; width: 100%; text-align: center; color: #666; font: 3vh system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<img id="a" alt=""><img id="b" alt="">
+<div id="msg">Caricamento foto…</div>
+<script>
+const q = new URLSearchParams(location.search);
+const DELAY = (Number(q.get('delay')) || 100) * 1000; // seconds per photo
+const SIZE = `=w${Math.round(screen.width * devicePixelRatio)}-h${Math.round(screen.height * devicePixelRatio)}`;
+const msg = document.getElementById('msg');
+let front = document.getElementById('a'), back = document.getElementById('b');
+let list = [], order = [], pos = -1, timer = null;
+
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+async function refresh() {
+  try {
+    const d = await (await fetch('/api/photos')).json();
+    if (!d.photos.length || d.photos.join() === list.join()) return;
+    const added = d.photos.filter(p => !list.includes(p));
+    const keep = order.slice(pos + 1).filter(p => d.photos.includes(p));
+    // new photos play next, then the rest of the current round
+    order = order.slice(0, pos + 1).concat(shuffle(added), keep);
+    list = d.photos;
+  } catch (e) { /* server restarting: keep the current list */ }
+}
+
+function show(step) {
+  clearTimeout(timer);
+  if (!list.length) { msg.textContent = "Nessuna foto: aggiungile all'album Google Photos"; timer = setTimeout(() => show(1), 30000); return; }
+  pos += step;
+  if (pos >= order.length) { order = shuffle(list.slice()); pos = 0; }
+  if (pos < 0) pos = order.length - 1;
+  const img = back;
+  img.onload = () => {
+    msg.textContent = '';
+    img.classList.add('on'); front.classList.remove('on');
+    [front, back] = [img, front];
+    const next = order[pos + 1]; if (next) new Image().src = next + SIZE; // preload
+    timer = setTimeout(() => show(1), DELAY);
+  };
+  img.onerror = () => { timer = setTimeout(() => show(step || 1), 5000); }; // offline/removed: skip
+  img.src = order[pos] + SIZE;
+}
+
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') show(1);
+  if (e.key === 'ArrowLeft') show(-1);
+});
+
+(async () => { await refresh(); show(1); setInterval(refresh, 30 * 60 * 1000); })();
+</script>
+</body>
+</html>

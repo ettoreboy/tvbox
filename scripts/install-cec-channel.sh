@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install CEC channel switcher daemon on the Raspberry Pi (CEC only: daemon, config, service).
 # Run from your computer. Requires: sshpass, and the tvbox repo (cec-channel-daemon/).
-# For apps (e.g. weather channel) use the separate scripts: install-weather-channel.sh, etc.
+# Channels 1 (photos) and 2 (weather) are set up by install-tvbox.sh.
 set -e
 
 show_help() {
@@ -102,7 +102,7 @@ if run_remote "[ -f ${HOME_PI}/.config/tvbox/channel-config ]" 2>/dev/null; then
   run_remote "echo '   channel-config already exists; leaving it unchanged.'"
 else
   run_scp "$CONFIG_SRC" "${RASP_USER}@${RASP_HOST}:${HOME_PI}/.config/tvbox/channel-config"
-  run_remote "echo '   Created default channel-config (1=picframe). Use install-weather-channel.sh etc. for more channels.'"
+  run_remote "echo '   Created default channel-config (1=photos, 2=weather). Run install-tvbox.sh to set them up.'"
 fi
 
 echo ""
@@ -141,5 +141,5 @@ echo ""
 echo "9. Done. CEC channel switcher is installed."
 echo "   Config: ${RASP_USER}@${RASP_HOST}:~/.config/tvbox/channel-config"
 echo "   Logs from SSH: ssh ${RASP_USER}@${RASP_HOST} 'journalctl -u cec-channel.service -f'"
-echo "   For more channels (e.g. weather): ./scripts/install-weather-channel.sh [HOST] [USER] [PASSWORD]"
+echo "   Channels 1 (photos) and 2 (weather): ./scripts/install-tvbox.sh"
 echo "=== Done ==="

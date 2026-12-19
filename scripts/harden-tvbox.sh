@@ -12,7 +12,6 @@
 #   - fake-hwclock (saner clock at boot, no RTC)
 #   - Diag tools: iw, rfkill, wireless-tools, wtmpdb
 #   - Wi-Fi country (regulatory domain)
-#   - FileBrowser: update to latest + lock all users' scope to /Pictures
 set -e
 
 show_help() {
@@ -29,8 +28,6 @@ Options:
       --no-ipv6-off         Keep IPv6 enabled on wlan0
       --no-watchdog         Skip installing network watchdog
       --reboot-after-min N  Watchdog reboots if net dead this many minutes (default: 30, 0 disables)
-      --no-fb               Skip FileBrowser update + scope lock
-      --fb-scope PATH       FileBrowser scope, relative to fb root (default: /Pictures)
 
 Examples:
   ./scripts/harden-tvbox.sh
@@ -44,8 +41,6 @@ WIFI_BAND=""
 DISABLE_IPV6=1
 INSTALL_WATCHDOG=1
 REBOOT_AFTER_MIN=30
-UPDATE_FB=1
-FB_SCOPE="/Pictures"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -56,8 +51,6 @@ while [ $# -gt 0 ]; do
     --no-ipv6-off) DISABLE_IPV6=0; shift ;;
     --no-watchdog) INSTALL_WATCHDOG=0; shift ;;
     --reboot-after-min) REBOOT_AFTER_MIN="$2"; shift 2 ;;
-    --no-fb) UPDATE_FB=0; shift ;;
-    --fb-scope) FB_SCOPE="$2"; shift 2 ;;
     *) break ;;
   esac
 done
@@ -76,7 +69,7 @@ if [ -z "$RASP_HOST" ] || [ -z "$RASP_USER" ] || [ -z "$RASP_PASS" ]; then
 fi
 
 echo "=== Hardening tvbox → ${RASP_USER}@${RASP_HOST} ==="
-echo "  country=${WIFI_COUNTRY}  band=${WIFI_BAND:-none}  ipv6_off=${DISABLE_IPV6}  watchdog=${INSTALL_WATCHDOG}  reboot_after_min=${REBOOT_AFTER_MIN}  fb=${UPDATE_FB} fb_scope=${FB_SCOPE}"
+echo "  country=${WIFI_COUNTRY}  band=${WIFI_BAND:-none}  ipv6_off=${DISABLE_IPV6}  watchdog=${INSTALL_WATCHDOG}  reboot_after_min=${REBOOT_AFTER_MIN}"
 
 SSH_CTL="/tmp/ssh-harden-${RASP_USER}@${RASP_HOST}-$$"
 cleanup_ssh() { ssh -O exit -o ControlPath="$SSH_CTL" "${RASP_USER}@${RASP_HOST}" 2>/dev/null || true; }
@@ -260,62 +253,8 @@ else
   echo "11. Skipping network watchdog (flag set)."
 fi
 
-if [ "$UPDATE_FB" = "1" ]; then
-  echo ""
-  echo "12. FileBrowser: update to latest + lock scope to '${FB_SCOPE}'..."
-  HOME_PI="/home/${RASP_USER}"
-  FB_DB="${HOME_PI}/.config/filebrowser/filebrowser.db"
-  run_remote "
-    set -e
-    if ! command -v filebrowser >/dev/null 2>&1; then
-      echo '   filebrowser not installed; skipping (run install-filebrowser.sh first).'
-      exit 0
-    fi
-    before=\$(filebrowser version 2>/dev/null | awk '{print \$3}' | cut -d/ -f1)
-    latest=\$(curl -fsSL https://api.github.com/repos/filebrowser/filebrowser/releases/latest 2>/dev/null | grep -m1 tag_name | sed -E 's/.*\"(v[0-9.]+)\".*/\1/')
-    echo \"   current=\${before:-unknown}  latest=\${latest:-?}\"
-    # stop fb (user systemd unit if present; ignore if not)
-    if systemctl --user is-active filebrowser >/dev/null 2>&1; then
-      systemctl --user stop filebrowser
-      stopped=user
-    elif sudo systemctl is-active filebrowser >/dev/null 2>&1; then
-      sudo systemctl stop filebrowser
-      stopped=system
-    else
-      stopped=none
-    fi
-    if [ -n \"\$latest\" ] && [ \"v\${before#v}\" != \"\$latest\" ]; then
-      echo '   updating binary...'
-      curl -fsSL https://raw.githubusercontent.com/filebrowser/get/master/get.sh | sudo bash
-    else
-      echo '   binary up to date.'
-    fi
-    # lock all users' scope (DB must be unlocked = service stopped)
-    if [ -f \"$FB_DB\" ]; then
-      for uid in \$(filebrowser users ls -d \"$FB_DB\" 2>/dev/null | tail -n +2 | awk '{print \$1}'); do
-        echo \"   scope user id=\$uid -> ${FB_SCOPE}\"
-        filebrowser users update \"\$uid\" --scope '${FB_SCOPE}' -d \"$FB_DB\" >/dev/null
-      done
-    else
-      echo \"   FB DB not found at $FB_DB; skipping scope lock.\"
-    fi
-    # restart whichever unit was running
-    case \"\$stopped\" in
-      user)   systemctl --user start filebrowser ;;
-      system) sudo systemctl start filebrowser ;;
-      none)   echo '   no fb service unit; start manually.' ;;
-    esac
-    sleep 2
-    after=\$(filebrowser version 2>/dev/null | awk '{print \$3}')
-    echo \"   now: \$after\"
-  "
-else
-  echo ""
-  echo "12. Skipping FileBrowser update (flag set)."
-fi
-
 echo ""
-echo "13. Verifying..."
+echo "12. Verifying..."
 run_remote 'echo "--- journal storage ---"; journalctl --disk-usage; echo
 echo "--- NM profile state ---"; nmcli -f NAME,DEVICE,STATE,TYPE con show --active
 echo "--- powersave ---"; /usr/sbin/iw wlan0 get power_save 2>&1

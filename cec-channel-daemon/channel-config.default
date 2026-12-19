@@ -1,16 +1,16 @@
 # CEC channel switcher config (channel-to-app mapping)
-# Copy to ~/.config/tvbox/channel-config on the Pi.
-# Format: N=app_id, optional N_start=command to run if window not found.
+# Copied to ~/.config/tvbox/channel-config on the Pi; install-tvbox.sh writes channels 1 and 2.
+# Format: N=window id (Wayland app_id or window title), optional N_start=command to run if no window.
 # Context keys: N_left=cmd, N_right=cmd (runs 'cmd' when channel N is active).
 # Remote: number keys 1–9 jump to channel; channel up/down rotate through these.
-# Add more channels or run app scripts (e.g. install-weather-channel.sh).
 #
-# Channel 1: Picframe (no start; assumed in labwc autostart)
-1=picframe
-# Send left/right arrow keys to the Wayland window to change pictures
+# Channel 1: Google Photos slideshow (Chromium page titled "tvphotos", started by labwc autostart)
+1=tvphotos
+1_start=chromium --ozone-platform=wayland --kiosk --no-first-run --noerrdialogs --disable-notifications --disable-features=Translate --password-store=basic --user-data-dir=/home/admin/.config/tvbox/chromium-photos --app=http://127.0.0.1:8090/photos.html
+# Left/right arrows on the remote = previous/next photo
 1_left=wtype -k Left
 1_right=wtype -k Right
 #
-# Optional channel 2 (weather). Uncomment and adjust, or run: ./scripts/install-weather-channel.sh
-2=chromium
-2_start=chromium --password-store=basic --ozone-platform=wayland --kiosk --no-first-run --disable-notifications "https://weather.com/it-IT/weather/today/l/ac62971b2c4f0f50f695957dac2a69b7659a3929da214c6ca42a00d9fd766a6e"
+# Channel 2: weather (Chromium page titled "tvweather", started on first key press)
+2=tvweather
+2_start=chromium --ozone-platform=wayland --kiosk --no-first-run --noerrdialogs --disable-notifications --disable-features=Translate --password-store=basic --user-data-dir=/home/admin/.config/tvbox/chromium-weather "--app=http://127.0.0.1:8090/weather.html?lat=46.61&lon=11.16&place=Lana"

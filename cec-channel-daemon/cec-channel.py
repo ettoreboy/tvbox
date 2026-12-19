@@ -78,18 +78,8 @@ def focus_channel(
     start_cmd = channel_start.get(num)
 
     if shutil.which("wlrctl"):
-        # When switching to picframe, minimize chromium so it doesn't stay on top
-        if app_id == "picframe":
-            subprocess.run(
-                ["wlrctl", "window", "minimize", "app_id:chromium"],
-                capture_output=True,
-                timeout=2,
-            )
+        # Chromium --app windows: app_id is generated, the page <title> is the stable id
         selectors = [f"app_id:{app_id}", f"title:{app_id}"]
-        if app_id == "picframe":
-            selectors.extend(["app_id:python3.13", "app_id:python3"])  # fallback: pi3d reports python
-        if app_id == "chromium":
-            selectors.extend(["app_id:Chromium"])  # case variant
         for selector in selectors:
             r = subprocess.run(["wlrctl", "window", "focus", selector], capture_output=True, timeout=2)
             if r.returncode == 0:
@@ -106,12 +96,7 @@ def focus_channel(
             subprocess.Popen(start_cmd, shell=True)
             time.sleep(2)
             if shutil.which("wlrctl"):
-                selectors = [f"app_id:{app_id}", f"title:{app_id}"]
-                if app_id == "picframe":
-                    selectors.extend(["app_id:python3.13", "app_id:python3"])
-                if app_id == "chromium":
-                    selectors.extend(["app_id:Chromium"])
-                for selector in selectors:
+                for selector in (f"app_id:{app_id}", f"title:{app_id}"):
                     r = subprocess.run(["wlrctl", "window", "focus", selector], capture_output=True, timeout=2)
                     if r.returncode == 0:
                         show_channel_osd(num, app_id)
@@ -167,8 +152,8 @@ def main() -> None:
     if os.environ.get("CEC_DEBUG"):
         log(f"debug mode on (CEC_DEBUG={os.environ.get('CEC_DEBUG')}): unparsed key lines will be logged")
 
-    # On boot: focus channel 1 (picframe) so it's visible, not whatever else might be on top
-    time.sleep(8)  # wait for labwc + picframe to be ready
+    # On boot: focus channel 1 (photos) so it's visible, not whatever else might be on top
+    time.sleep(8)  # wait for labwc + channel 1 to be ready
     focus_channel("1", channel_app, channel_start)
     log("boot: focused channel 1")
 
