@@ -180,12 +180,14 @@ def parse_feed(xml: bytes) -> list[dict]:
     return items
 
 
-def merge_today(old: list[dict], new: list[dict], now: float) -> list[dict]:
-    """Today's headlines, newest first: feeds hold only the latest few, so keep what we saw earlier today.
+def merge_headlines(old: list[dict], new: list[dict], now: float) -> list[dict]:
+    """What the feed holds now (early in the morning that's still yesterday's) plus what we saw earlier
+    today, newest first: feeds hold only the latest few.
     shortcut: kept in memory only, a restart forgets headlines already gone from the feed."""
     today, seen, out = time.localtime(now)[:3], set(), []
-    for i in sorted(new + old, key=lambda i: -(i["time"] or 0)):
-        if i["time"] and time.localtime(i["time"])[:3] == today and i["title"] not in seen:
+    earlier_today = [i for i in old if i["time"] and time.localtime(i["time"])[:3] == today]
+    for i in sorted(new + earlier_today, key=lambda i: -(i["time"] or 0)):
+        if i["time"] and i["title"] not in seen:
             seen.add(i["title"])
             out.append(i)
     return out[:100]
@@ -198,7 +200,7 @@ def news() -> dict:
             try:
                 req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (tvbox)"})
                 with urllib.request.urlopen(req, timeout=10) as r:
-                    news_state["sources"][name] = merge_today(news_state["sources"].get(name, []), parse_feed(r.read(5_000_000)), now)
+                    news_state["sources"][name] = merge_headlines(news_state["sources"].get(name, []), parse_feed(r.read(5_000_000)), now)
             except Exception as e:  # one site down or changed: keep its last headlines
                 log(f"news: {name} failed ({e}); keeping last headlines")
         news_state["next"] = now + NEWS_TTL
@@ -264,9 +266,10 @@ def selftest() -> None:
     assert parse_feed(rss) == [{"title": "Uno \u201cdue\u201d", "time": 1797687890, "text": "Primo pezzo\u2019s\nSecondo"},
                                {"title": "Tre & quattro", "time": None, "text": ""}], parse_feed(rss)
     now = time.mktime((2026, 12, 19, 15, 0, 0, 0, 0, -1))
-    old = [{"title": "Mattina", "time": int(now) - 6 * 3600}, {"title": "Ieri", "time": int(now) - 24 * 3600}]
-    new = [{"title": "Ora", "time": int(now)}, {"title": "Mattina", "time": int(now) - 6 * 3600}, {"title": "Senza ora", "time": None}]
-    assert [i["title"] for i in merge_today(old, new, now)] == ["Ora", "Mattina"]
+    old = [{"title": "Mattina", "time": int(now) - 6 * 3600}, {"title": "Ieri, uscito dal feed", "time": int(now) - 24 * 3600}]
+    new = [{"title": "Ora", "time": int(now)}, {"title": "Mattina", "time": int(now) - 6 * 3600},
+           {"title": "Ieri, ancora nel feed", "time": int(now) - 20 * 3600}, {"title": "Senza ora", "time": None}]
+    assert [i["title"] for i in merge_headlines(old, new, now)] == ["Ora", "Mattina", "Ieri, ancora nel feed"]
     print("selftest ok")
 
 
