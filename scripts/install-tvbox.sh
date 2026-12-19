@@ -75,7 +75,10 @@ SSH_OPTS=(-o StrictHostKeyChecking=accept-new -o ConnectTimeout=60 -o ControlMas
 run_remote() { sshpass -p "$RASP_PASS" ssh -T "${SSH_OPTS[@]}" "${RASP_USER}@${RASP_HOST}" "$@"; }
 run_scp() { sshpass -p "$RASP_PASS" scp "${SSH_OPTS[@]}" "$@"; }
 
-PI_UID=$(run_remote "id -u" | tr -d '\r\n')
+# shortcut: sshpass's first password login sometimes fails (server logs "Failed password" for the right one);
+# retry it, later calls reuse this connection. Use SSH keys if it keeps failing.
+for _ in 1 2 3; do PI_UID=$(run_remote "id -u" | tr -d '\r\n'); [ -n "$PI_UID" ] && break; sleep 3; done
+[ -n "$PI_UID" ] || { echo "Error: SSH login to ${RASP_USER}@${RASP_HOST} failed. Check RASP_PASS and re-run."; exit 1; }
 USER_ENV="export XDG_RUNTIME_DIR=/run/user/${PI_UID} WAYLAND_DISPLAY=wayland-0"
 
 # Both channels: separate Chromium instances (own profile) so each has its own window.

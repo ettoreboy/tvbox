@@ -84,6 +84,9 @@ echo "3. SonoffLAN integration (eWeLink / Sonoff Zigbee Bridge), latest release.
 TAG=$(curl -fsSL https://api.github.com/repos/AlexxIT/SonoffLAN/releases/latest | sed -nE 's/.*"tag_name": *"([^"]+)".*/\1/p' | head -1)
 [ -n "$TAG" ] || { echo "   Could not read SonoffLAN release from GitHub."; exit 1; }
 run_remote "set -e; cd /tmp && rm -rf SonoffLAN-* sonoff.tgz && curl -fsSL -o sonoff.tgz https://github.com/AlexxIT/SonoffLAN/archive/refs/tags/${TAG}.tar.gz && tar xzf sonoff.tgz && rm -rf ${HA_DIR}/custom_components/sonoff && mv SonoffLAN-*/custom_components/sonoff ${HA_DIR}/custom_components/ && rm -rf SonoffLAN-* sonoff.tgz && echo '   SonoffLAN ${TAG}'"
+# shortcut: SonoffLAN doesn't know the TP-WGZBA Zigbee wall thermostat (uiid 7050); it speaks the TRVZB
+# params, so map it to that climate class. Drop once SonoffLAN supports 7050 upstream.
+run_remote "grep -q 'DEVICES\\[7050\\]' ${HA_DIR}/custom_components/sonoff/core/devices.py || echo 'DEVICES[7050] = [XThermostatTRVZB, ZRSSI]  # tvbox: TP-WGZBA wall thermostat' >> ${HA_DIR}/custom_components/sonoff/core/devices.py"
 
 echo ""
 echo "4. Pulling and (re)starting the Home Assistant container..."

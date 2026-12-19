@@ -134,11 +134,12 @@ const one = n => (n == null ? '—' : Number(n).toLocaleString('it-IT', { minimu
 async function updateHome() {
   let d;
   try { d = await (await fetch('/api/home')).json(); } catch (e) { return; } // server restarting: keep last view
-  const items = d.items.filter(i => i.kind === 'thermostat' || i.kind === 'door'); // summary; channel 3 has the rest
+  const items = d.items.filter(i => i.kind === 'thermostat' || i.class === 'temperature'); // summary; doors and the rest on channel 3
   $('home').innerHTML = items.length ? '<h2>Casa</h2>' + items.map(i => {
     if (i.down) return `<div class="dev"><span class="name">${i.name}</span><span class="sub">non disponibile</span></div>`;
     if (i.kind === 'door') return `<div class="dev${i.open ? ' alert' : ''}"><span class="name">${i.name}</span>`
       + `<span class="val">${i.open ? 'Aperta' : 'Chiusa'}</span></div>`;
+    if (i.kind === 'sensor') return `<div class="dev"><span class="name">${i.name}</span><span class="val">${one(i.value)}°</span></div>`;
     const sub = i.off ? 'spento' : `→ ${one(i.target)}°${i.heating ? ' <span class="heat">🔥</span>' : ''}`;
     return `<div class="dev"><span class="name">${i.name}</span><span class="val">${one(i.temp)}°</span><span class="sub">${sub}</span></div>`;
   }).join('') : '';

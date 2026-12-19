@@ -90,7 +90,7 @@ KIND_ORDER = ("thermostat", "door", "sensor", "binary", "switch")
 
 def pick_home(states: list[dict], labelled: set[str] | None = None) -> list[dict]:
     """Devices for the TV, in the small shape the pages need.
-    Without a 'tvbox' label in Home Assistant: every thermostat and door/window sensor.
+    Without a 'tvbox' label in Home Assistant: thermostats, door/window and temperature/humidity sensors.
     With it: exactly the labelled entities (thermostats, doors, sensors, lights/switches)."""
     items = []
     for s in states:
@@ -104,8 +104,8 @@ def pick_home(states: list[dict], labelled: set[str] | None = None) -> list[dict
                                  "heating": a.get("hvac_action") == "heating", "off": state == "off"})
         elif domain == "binary_sensor" and a.get("device_class") in DOOR_CLASSES:
             items.append(base | {"kind": "door", "open": state == "on"})
-        elif not labelled:
-            continue  # auto mode: thermostats and doors only
+        elif not labelled and not (domain == "sensor" and a.get("device_class") in ("temperature", "humidity")):
+            continue  # auto mode: thermostats, doors, temperature/humidity only
         elif domain == "sensor":
             items.append(base | {"kind": "sensor", "value": state, "unit": a.get("unit_of_measurement", ""),
                                  "class": a.get("device_class")})
@@ -180,6 +180,9 @@ def selftest() -> None:
     got = pick_home(states)
     assert [i["name"] for i in got] == ["Camera", "Soggiorno", "Porta"], got
     assert got[0]["down"] and got[1]["heating"] and got[1]["temp"] == 20.5 and got[2]["open"], got
+    batt = {"entity_id": "sensor.batt", "state": "100", "attributes": {"device_class": "battery", "unit_of_measurement": "%"}}
+    temp = {"entity_id": "sensor.t", "state": "21.0", "attributes": {"friendly_name": "Termometro", "device_class": "temperature", "unit_of_measurement": "°C"}}
+    assert [i["name"] for i in pick_home([batt, temp])] == ["Termometro"]  # auto: temperature yes, battery no
     states += [{"entity_id": "sensor.umidita", "state": "55", "attributes": {"friendly_name": "Umidità", "unit_of_measurement": "%"}},
                {"entity_id": "light.salotto", "state": "on", "attributes": {"friendly_name": "Luce"}}]
     got = pick_home(states, {"climate.soggiorno", "sensor.umidita", "light.salotto", "binary_sensor.motion"})
