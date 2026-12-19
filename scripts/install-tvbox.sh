@@ -16,7 +16,7 @@ Options:
   -a, --album URL   Google Photos shared album link (Share > Create link). Kept if omitted.
       --lat N       Weather latitude  (default: 46.61, Lana)
       --lon N       Weather longitude (default: 11.16)
-      --place NAME  Place name shown on the weather page (default: Lana)
+      --place NAME  Place name shown on the weather page (default: "Lana, Alto Adige")
   -h, --help        Show this help
 
 Examples:
@@ -28,7 +28,7 @@ HELP
 ALBUM_URL=""
 LAT="46.61"
 LON="11.16"
-PLACE="Lana"
+PLACE="Lana, Alto Adige"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -76,7 +76,7 @@ USER_ENV="export XDG_RUNTIME_DIR=/run/user/${PI_UID} WAYLAND_DISPLAY=wayland-0"
 
 # Both channels: separate Chromium instances (own profile) so each has its own window.
 # The page <title> (tvphotos / tvweather) is what the CEC switcher focuses.
-CHROME="chromium --ozone-platform=wayland --kiosk --no-first-run --noerrdialogs --disable-notifications --disable-features=Translate --password-store=basic --check-for-update-interval=31536000"
+CHROME="chromium --lang=it --ozone-platform=wayland --kiosk --no-first-run --noerrdialogs --disable-notifications --disable-features=Translate --password-store=basic --check-for-update-interval=31536000"
 PLACE_Q=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$PLACE")
 CH1_CMD="${CHROME} --user-data-dir=${HOME_PI}/.config/tvbox/chromium-photos --app=http://127.0.0.1:8090/photos.html"
 CH2_CMD="${CHROME} --user-data-dir=${HOME_PI}/.config/tvbox/chromium-weather \"--app=http://127.0.0.1:8090/weather.html?lat=${LAT}&lon=${LON}&place=${PLACE_Q}\""
@@ -115,8 +115,10 @@ run_remote "${USER_ENV}; systemctl --user daemon-reload && systemctl --user enab
 echo ""
 echo "5. Channels 1 (photos) and 2 (weather) in ${CFG}..."
 run_remote "touch ${CFG} && sed -i -E '/^[12](_[a-z]+)?=/d' ${CFG}"
-printf '%s\n' "1=tvphotos" "1_start=${CH1_CMD}" "1_left=wtype -k Left" "1_right=wtype -k Right" \
-  "2=tvweather" "2_start=${CH2_CMD}" | run_remote "cat >> ${CFG}"
+# Start only if not already running: at boot the CEC switcher looks before labwc's window is up.
+running() { echo "pgrep -f '^/usr/lib/chromium/chromium .*chromium-$1' >/dev/null ||"; }
+printf '%s\n' "1=tvphotos" "1_start=$(running photos) ${CH1_CMD}" "1_left=wtype -k Left" "1_right=wtype -k Right" \
+  "2=tvweather" "2_start=$(running weather) ${CH2_CMD}" | run_remote "cat >> ${CFG}"
 
 echo ""
 echo "6. labwc session: window rules + autostart channel 1..."

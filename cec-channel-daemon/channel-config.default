@@ -6,11 +6,11 @@
 #
 # Channel 1: Google Photos slideshow (Chromium page titled "tvphotos", started by labwc autostart)
 1=tvphotos
-1_start=chromium --ozone-platform=wayland --kiosk --no-first-run --noerrdialogs --disable-notifications --disable-features=Translate --password-store=basic --user-data-dir=/home/admin/.config/tvbox/chromium-photos --app=http://127.0.0.1:8090/photos.html
+1_start=pgrep -f '^/usr/lib/chromium/chromium .*chromium-photos' >/dev/null || chromium --lang=it --ozone-platform=wayland --kiosk --no-first-run --noerrdialogs --disable-notifications --disable-features=Translate --password-store=basic --user-data-dir=/home/admin/.config/tvbox/chromium-photos --app=http://127.0.0.1:8090/photos.html
 # Left/right arrows on the remote = previous/next photo
 1_left=wtype -k Left
 1_right=wtype -k Right
 #
 # Channel 2: weather (Chromium page titled "tvweather", started on first key press)
 2=tvweather
-2_start=chromium --ozone-platform=wayland --kiosk --no-first-run --noerrdialogs --disable-notifications --disable-features=Translate --password-store=basic --user-data-dir=/home/admin/.config/tvbox/chromium-weather "--app=http://127.0.0.1:8090/weather.html?lat=46.61&lon=11.16&place=Lana"
+2_start=pgrep -f '^/usr/lib/chromium/chromium .*chromium-weather' >/dev/null || chromium --lang=it --ozone-platform=wayland --kiosk --no-first-run --noerrdialogs --disable-notifications --disable-features=Translate --password-store=basic --user-data-dir=/home/admin/.config/tvbox/chromium-weather "--app=http://127.0.0.1:8090/weather.html?lat=46.61&lon=11.16&place=Lana%2C%20Alto%20Adige"
