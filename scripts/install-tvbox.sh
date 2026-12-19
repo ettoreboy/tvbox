@@ -157,14 +157,6 @@ run_remote "cat > ${HOME_PI}/.config/labwc/rc.xml << 'RCEOF'
     <windowRule identifier=\"*\">
       <action name=\"Maximize\" direction=\"both\"/>
     </windowRule>
-    <!-- labwc black terminal (WL-1) - keep below the channels -->
-    <windowRule identifier=\"labwc\" title=\"*WL*\">
-      <action name=\"ToggleLayerBelow\"/>
-    </windowRule>
-    <!-- keyring password prompt - keep below -->
-    <windowRule identifier=\"gcr-prompter\" title=\"*\">
-      <action name=\"ToggleLayerBelow\"/>
-    </windowRule>
 </windowRules>
 </labwc_config>
 RCEOF"
