@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 tvbox-web: serves the TV pages (photos, weather, casa, news), the photo list of a
-Google Photos shared album, the Home Assistant devices and news headlines on 127.0.0.1:8090.
+Google Photos shared album, the Home Assistant devices, what the speakers are playing and news
+headlines on 127.0.0.1:8090.
 Photos are never stored here: the page loads them straight from Google. Only the list
 of URLs is cached, so the TV keeps going through a Wi-Fi drop or an offline reboot.
 """
@@ -13,6 +14,7 @@ import os
 import re
 import sys
 import time
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -24,6 +26,9 @@ TTL = 30 * 60  # refresh the album list every 30 min
 RETRY = 5 * 60  # after a failed fetch, try again in 5 min
 HA_URL = "http://127.0.0.1:8123"
 HA_TOKEN_FILE = os.path.expanduser("~/.config/tvbox/ha-token")
+# Speakers Home Assistant doesn't see, one per line: "Kenwood Stereo = http://musicbox.local:8098"
+# (a ytm-cast-receiver: YouTube Music casts to it bypass Music Assistant). Read via <url>/api/now-playing.
+SPEAKERS_FILE = os.path.expanduser("~/.config/tvbox/speakers")
 DOOR_CLASSES = ("door", "window", "opening", "garage_door")
 NEWS_FEEDS = (("ANSA", "https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml"),
               ("Il Fatto Quotidiano", "https://www.ilfattoquotidiano.it/feed/"))
@@ -103,7 +108,8 @@ def photos() -> list[str]:
     return state["photos"]  # never swap a good list for an empty one
 
 
-KIND_ORDER = ("thermostat", "door", "sensor", "binary", "switch")
+KIND_ORDER = ("media", "thermostat", "door", "sensor", "binary", "switch")
+ACTIVE = ("playing", "paused")
 
 
 def pick_home(states: list[dict], labelled: set[str] | None = None) -> list[dict]:
@@ -122,6 +128,13 @@ def pick_home(states: list[dict], labelled: set[str] | None = None) -> list[dict
                                  "heating": a.get("hvac_action") == "heating", "off": state == "off"})
         elif domain == "binary_sensor" and a.get("device_class") in DOOR_CLASSES:
             items.append(base | {"kind": "door", "open": state == "on"})
+        elif domain == "media_player":
+            if not labelled and state == "unavailable":
+                continue  # auto mode: every speaker that is there, playing or not
+            picture = a.get("entity_picture")  # HA's proxy path, or a remote URL
+            items.append(base | {"kind": "media", "state": state, "title": tidy(a.get("media_title")),
+                                 "artist": tidy(a.get("media_artist") or a.get("media_album_artist") or a.get("app_name")),
+                                 "picture": f"{HA_URL}{picture}" if picture and picture.startswith("/") else picture})
         elif not labelled and not (domain == "sensor" and a.get("device_class") in ("temperature", "humidity")):
             continue  # auto mode: thermostats, doors, temperature/humidity only
         elif domain == "sensor":
@@ -134,6 +147,52 @@ def pick_home(states: list[dict], labelled: set[str] | None = None) -> list[dict
     return sorted(items, key=lambda i: (KIND_ORDER.index(i["kind"]), i["name"]))
 
 
+def tidy(text: str | None) -> str | None:
+    """Radio stream titles can reach Home Assistant URL-encoded ("Alle%20Kleine%20Dingen")."""
+    return urllib.parse.unquote(text) if text and re.search(r"%[0-9A-Fa-f]{2}", text) else text
+
+
+def receiver_item(name: str, now: dict) -> dict | None:
+    """A ytm-cast-receiver's /api/now-playing as a media item, or None when it's idle."""
+    if now.get("state") not in ACTIVE:
+        return None
+    t = now.get("track") or {}
+    return {"name": name, "down": False, "kind": "media", "state": now["state"], "title": t.get("title"),
+            "artist": t.get("artist"), "picture": t.get("thumbnail")}
+
+
+def receivers() -> list[dict]:
+    items = []
+    try:
+        with open(SPEAKERS_FILE) as f:
+            lines = [l.split("#")[0] for l in f]
+    except OSError:
+        return items
+    for line in lines:
+        name, _, url = (part.strip() for part in line.partition("="))
+        if not (name and url):
+            continue
+        try:
+            with urllib.request.urlopen(f"{url.rstrip('/')}/api/now-playing", timeout=2) as r:
+                if item := receiver_item(name, json.load(r)):
+                    items.append(item)
+        except Exception:  # speaker off or restarting: just no card
+            pass
+    return items
+
+
+def merge_media(items: list[dict]) -> list[dict]:
+    """One card per speaker name (HA's Cast and Music Assistant entities, and a receiver, can all name
+    the same box): the one that is playing wins, then paused, then the rest. Kind order kept."""
+    rank = {"playing": 0, "paused": 1, "off": 3, "unavailable": 4}  # idle / on / standby: 2
+    best: dict[str, dict] = {}
+    for i in (i for i in items if i["kind"] == "media"):
+        if i["name"] not in best or rank.get(i["state"], 2) < rank.get(best[i["name"]]["state"], 2):
+            best[i["name"]] = i
+    rest = [i for i in items if i["kind"] != "media"]
+    return sorted(list(best.values()) + rest, key=lambda i: (KIND_ORDER.index(i["kind"]), i["name"]))
+
+
 def ha(path: str, token: str, body: dict | None = None):
     req = urllib.request.Request(f"{HA_URL}{path}", headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
                                  data=json.dumps(body).encode() if body else None)
@@ -142,20 +201,21 @@ def ha(path: str, token: str, body: dict | None = None):
 
 
 def home() -> dict:
-    """Read Home Assistant locally; the token never leaves the Pi."""
+    """Read Home Assistant locally (the token never leaves the Pi), plus the speakers it doesn't see."""
+    extra = receivers()
     try:
         with open(HA_TOKEN_FILE) as f:
             token = f.read().strip()
     except OSError:
-        return {"items": [], "error": "no Home Assistant token"}
+        return {"items": merge_media(extra), "error": "no Home Assistant token"}
     try:
         labelled = set(ha("/api/template", token, {"template": "{{ label_entities('tvbox') | list | tojson }}"}))
     except Exception:  # no such label yet, or older HA: fall back to auto mode
         labelled = set()
     try:
-        return {"items": pick_home(ha("/api/states", token), labelled)}
+        return {"items": merge_media(pick_home(ha("/api/states", token), labelled) + extra)}
     except Exception as e:  # HA restarting, token revoked
-        return {"items": [], "error": str(e)}
+        return {"items": merge_media(extra), "error": str(e)}
 
 
 def plain_text(fragment: str) -> str:
@@ -263,6 +323,22 @@ def selftest() -> None:
     got = pick_home(states, {"climate.soggiorno", "sensor.umidita", "light.salotto", "binary_sensor.motion"})
     assert [i["kind"] for i in got] == ["thermostat", "sensor", "binary", "switch"], got
     assert got[1]["value"] == "55" and got[1]["unit"] == "%" and got[3]["on"], got
+    cucina = {"entity_id": "media_player.cucina", "state": "playing", "attributes": {"friendly_name": "Cucina",
+              "media_title": "Song", "media_artist": "Band", "entity_picture": "/api/media_player_proxy/media_player.cucina?token=t"}}
+    idle = {"entity_id": "media_player.tv", "state": "idle", "attributes": {"friendly_name": "TV"}}
+    ma_kenwood = {"entity_id": "media_player.kenwood", "state": "idle", "attributes": {"friendly_name": "Kenwood Stereo"}}
+    gone = {"entity_id": "media_player.shield", "state": "unavailable", "attributes": {"friendly_name": "SHIELD"}}
+    got = pick_home([cucina, idle, ma_kenwood, gone] + states)
+    assert [i["name"] for i in got if i["kind"] == "media"] == ["Cucina", "Kenwood Stereo", "TV"], got  # auto: all but unavailable
+    assert got[0]["kind"] == "media" and got[0]["picture"] == "http://127.0.0.1:8123/api/media_player_proxy/media_player.cucina?token=t"
+    cast_off = {"entity_id": "media_player.cucina_cast", "state": "off", "attributes": {"friendly_name": "Cucina"}}
+    assert [(i["name"], i["state"]) for i in merge_media(pick_home([cast_off, cucina]))] == [("Cucina", "playing")]
+    yt = receiver_item("Kenwood Stereo", {"state": "playing", "track": {"title": "Brano", "artist": "Artista", "thumbnail": "https://i.ytimg.com/x.jpg"}})
+    assert receiver_item("Kenwood Stereo", {"state": "idle", "track": None}) is None
+    merged = merge_media(pick_home([cucina, ma_kenwood], {"media_player.cucina", "media_player.kenwood"}) + [yt])
+    assert [(i["name"], i["state"]) for i in merged] == [("Cucina", "playing"), ("Kenwood Stereo", "playing")], merged
+    assert merged[1]["title"] == "Brano" and merged[1]["picture"].startswith("https://"), merged
+    assert tidy("Alle%20Kleine%20Dingen") == "Alle Kleine Dingen" and tidy("100% Pure Love") == "100% Pure Love"
     rss = (b'<?xml version="1.0"?><rss><channel><title>Feed</title>'
            b'<item><title><![CDATA[Uno &#8220;due&#8221;]]></title><pubDate>Sat, 19 Dec 2026 13:44:50 +0000</pubDate>'
            b'<description><![CDATA[<p>Primo <b>pezzo</b>&#8217;s</p><p>Secondo</p><p>L&#8217;articolo Uno proviene da Il Fatto Quotidiano.</p>]]></description></item>'
