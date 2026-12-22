@@ -14,6 +14,7 @@ import os
 import re
 import sys
 import time
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -128,11 +129,11 @@ def pick_home(states: list[dict], labelled: set[str] | None = None) -> list[dict
         elif domain == "binary_sensor" and a.get("device_class") in DOOR_CLASSES:
             items.append(base | {"kind": "door", "open": state == "on"})
         elif domain == "media_player":
-            if not labelled and state not in ACTIVE:
-                continue  # auto mode: only speakers with something on
+            if not labelled and state == "unavailable":
+                continue  # auto mode: every speaker that is there, playing or not
             picture = a.get("entity_picture")  # HA's proxy path, or a remote URL
-            items.append(base | {"kind": "media", "state": state, "title": a.get("media_title"),
-                                 "artist": a.get("media_artist") or a.get("media_album_artist") or a.get("app_name"),
+            items.append(base | {"kind": "media", "state": state, "title": tidy(a.get("media_title")),
+                                 "artist": tidy(a.get("media_artist") or a.get("media_album_artist") or a.get("app_name")),
                                  "picture": f"{HA_URL}{picture}" if picture and picture.startswith("/") else picture})
         elif not labelled and not (domain == "sensor" and a.get("device_class") in ("temperature", "humidity")):
             continue  # auto mode: thermostats, doors, temperature/humidity only
@@ -144,6 +145,11 @@ def pick_home(states: list[dict], labelled: set[str] | None = None) -> list[dict
         elif domain in ("light", "switch", "fan", "input_boolean"):
             items.append(base | {"kind": "switch", "on": state == "on"})
     return sorted(items, key=lambda i: (KIND_ORDER.index(i["kind"]), i["name"]))
+
+
+def tidy(text: str | None) -> str | None:
+    """Radio stream titles can reach Home Assistant URL-encoded ("Alle%20Kleine%20Dingen")."""
+    return urllib.parse.unquote(text) if text and re.search(r"%[0-9A-Fa-f]{2}", text) else text
 
 
 def receiver_item(name: str, now: dict) -> dict | None:
@@ -178,7 +184,7 @@ def receivers() -> list[dict]:
 def merge_media(items: list[dict]) -> list[dict]:
     """One card per speaker name (HA's Cast and Music Assistant entities, and a receiver, can all name
     the same box): the one that is playing wins, then paused, then the rest. Kind order kept."""
-    rank = {"playing": 0, "paused": 1}
+    rank = {"playing": 0, "paused": 1, "off": 3, "unavailable": 4}  # idle / on / standby: 2
     best: dict[str, dict] = {}
     for i in (i for i in items if i["kind"] == "media"):
         if i["name"] not in best or rank.get(i["state"], 2) < rank.get(best[i["name"]]["state"], 2):
@@ -321,14 +327,18 @@ def selftest() -> None:
               "media_title": "Song", "media_artist": "Band", "entity_picture": "/api/media_player_proxy/media_player.cucina?token=t"}}
     idle = {"entity_id": "media_player.tv", "state": "idle", "attributes": {"friendly_name": "TV"}}
     ma_kenwood = {"entity_id": "media_player.kenwood", "state": "idle", "attributes": {"friendly_name": "Kenwood Stereo"}}
-    got = pick_home([cucina, idle, ma_kenwood] + states)
-    assert [i["name"] for i in got if i["kind"] == "media"] == ["Cucina"], got  # auto: only what's on
+    gone = {"entity_id": "media_player.shield", "state": "unavailable", "attributes": {"friendly_name": "SHIELD"}}
+    got = pick_home([cucina, idle, ma_kenwood, gone] + states)
+    assert [i["name"] for i in got if i["kind"] == "media"] == ["Cucina", "Kenwood Stereo", "TV"], got  # auto: all but unavailable
     assert got[0]["kind"] == "media" and got[0]["picture"] == "http://127.0.0.1:8123/api/media_player_proxy/media_player.cucina?token=t"
+    cast_off = {"entity_id": "media_player.cucina_cast", "state": "off", "attributes": {"friendly_name": "Cucina"}}
+    assert [(i["name"], i["state"]) for i in merge_media(pick_home([cast_off, cucina]))] == [("Cucina", "playing")]
     yt = receiver_item("Kenwood Stereo", {"state": "playing", "track": {"title": "Brano", "artist": "Artista", "thumbnail": "https://i.ytimg.com/x.jpg"}})
     assert receiver_item("Kenwood Stereo", {"state": "idle", "track": None}) is None
     merged = merge_media(pick_home([cucina, ma_kenwood], {"media_player.cucina", "media_player.kenwood"}) + [yt])
     assert [(i["name"], i["state"]) for i in merged] == [("Cucina", "playing"), ("Kenwood Stereo", "playing")], merged
     assert merged[1]["title"] == "Brano" and merged[1]["picture"].startswith("https://"), merged
+    assert tidy("Alle%20Kleine%20Dingen") == "Alle Kleine Dingen" and tidy("100% Pure Love") == "100% Pure Love"
     rss = (b'<?xml version="1.0"?><rss><channel><title>Feed</title>'
            b'<item><title><![CDATA[Uno &#8220;due&#8221;]]></title><pubDate>Sat, 19 Dec 2026 13:44:50 +0000</pubDate>'
            b'<description><![CDATA[<p>Primo <b>pezzo</b>&#8217;s</p><p>Secondo</p><p>L&#8217;articolo Uno proviene da Il Fatto Quotidiano.</p>]]></description></item>'

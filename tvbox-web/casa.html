@@ -27,6 +27,7 @@
   .card.media .text { display: flex; flex-direction: column; gap: 1vh; min-width: 0; }
   .card.media .val { font-size: 5.5vh; font-weight: 300; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .card.media .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card.quiet .sub { color: #6b7e93; }
   .heat { color: #ffb067; }
   #empty { font-size: 3.5vh; color: #6b7e93; }
   .loading { display: flex; align-items: center; gap: 2vw; font-size: 3.5vh; color: #6b7e93; }
@@ -56,6 +57,8 @@ function card(i) {
   if (i.down) return `<div class="card down"><span class="name">${i.name}</span><span class="val">—</span><span class="sub">non disponibile</span></div>`;
   switch (i.kind) {
     case 'media': {
+      if (i.state !== 'playing' && i.state !== 'paused')  // idle speaker: small card
+        return `<div class="card quiet"><span class="name">♪ ${esc(i.name)}</span><span class="sub">niente in riproduzione</span></div>`;
       const art = i.picture ? `<img class="art" src="${esc(i.picture)}" alt="">` : '<div class="art">♪</div>';
       const what = i.title ? `<span class="val">${esc(i.title)}</span><span class="sub">${esc(i.artist)}</span>`
         : `<span class="sub">${i.state === 'playing' ? 'in riproduzione' : i.state === 'paused' ? 'in pausa' : 'niente in riproduzione'}</span>`;
@@ -117,7 +120,7 @@ async function news() {
 }
 
 tick(); setInterval(tick, 10000);
-update(); setInterval(update, 30 * 1000);
+update(); setInterval(update, 10 * 1000);
 news();
 </script>
 </body>

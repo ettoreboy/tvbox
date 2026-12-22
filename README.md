@@ -96,7 +96,7 @@ Then open `http://<RASP_HOST>:8123`, create your account, add the **Sonoff** int
 
 Thermostats and temperature sensors appear automatically on the weather page; channel 3 (*Casa*) also shows door/window and humidity sensors. To choose exactly what channel 3 shows, give entities the label `tvbox` in Home Assistant (sensors, lights and switches work too).
 
-**Now playing on Casa.** While a speaker plays, channel 3 shows a wide card at the top: artwork, title, artist. Speakers come from Home Assistant (Google / Nest speakers through the *Google Cast* integration, Music Assistant players through *Music Assistant*), one card per speaker name, the playing source winning. A box Home Assistant doesn't see, such as a [ytm-cast-receiver](https://github.com/ffindog/ytm-cast-receiver) taking YouTube Music casts, is added with `--speaker`:
+**Now playing on Casa.** Channel 3 shows a card per speaker at the top: while it plays, a wide one with artwork, title and artist; otherwise a small "niente in riproduzione". Speakers come from Home Assistant (Google / Nest speakers through the *Google Cast* integration, Music Assistant players through *Music Assistant*), one card per speaker name, the playing source winning. A box Home Assistant doesn't see, such as a [ytm-cast-receiver](https://github.com/ffindog/ytm-cast-receiver) taking YouTube Music casts, is added with `--speaker`:
 
 ```bash
 ./scripts/install-tvbox.sh --speaker "Kenwood Stereo=http://musicbox.local:8098"
