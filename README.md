@@ -5,7 +5,7 @@ Simple setup to turn a **Raspberry Pi** (connected to a TV) into:
 - **Channel 1: Google Photos slideshow** – streams a shared album; nothing is stored on the Pi, add photos from your phone
 - **Channel 2: weather** – a clean full-screen page (Open-Meteo, no account, no ads, no cookie prompts), plus a *Casa* panel with thermostats and room temperatures from Home Assistant
 - **Home Assistant** (optional, light Container install) – reads your eWeLink / Sonoff Zigbee devices; add future devices from its web UI
-- **Channel 3: Casa** – thermostats, door and other Home Assistant devices you pick with the label `tvbox`
+- **Channel 3: Casa** – thermostats, door and other Home Assistant devices you pick with the label `tvbox`, plus what your speakers are playing
 - **Channel 4: Notizie** – today's headlines from ANSA and Il Fatto Quotidiano in one list, split into morning, afternoon and evening; ▲ ▼ and OK on the remote open a headline
 - **TV remote control** (HDMI CEC) – keys 1–4, channel up/down, ◀ ▶ for previous/next photo
 - **LightDM autologin** and **nightly apt updates** (3:00 AM)
@@ -95,6 +95,12 @@ Then open `http://<RASP_HOST>:8123`, create your account, add the **Sonoff** int
 ```
 
 Thermostats and temperature sensors appear automatically on the weather page; channel 3 (*Casa*) also shows door/window and humidity sensors. To choose exactly what channel 3 shows, give entities the label `tvbox` in Home Assistant (sensors, lights and switches work too).
+
+**Now playing on Casa.** While a speaker plays, channel 3 shows a wide card at the top: artwork, title, artist. Speakers come from Home Assistant (Google / Nest speakers through the *Google Cast* integration, Music Assistant players through *Music Assistant*), one card per speaker name, the playing source winning. A box Home Assistant doesn't see, such as a [ytm-cast-receiver](https://github.com/ffindog/ytm-cast-receiver) taking YouTube Music casts, is added with `--speaker`:
+
+```bash
+./scripts/install-tvbox.sh --speaker "Kenwood Stereo=http://musicbox.local:8098"
+```
 
 **8. (Optional) Harden for unattended use**  
 Persistent journal, Wi-Fi power-save off, network watchdog, fake-hwclock. Idempotent; see `--help` for flags:

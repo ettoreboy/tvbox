@@ -20,6 +20,9 @@ Options:
       --lon N       Weather longitude (default: 11.16)
       --place NAME  Place name shown on the weather page (default: "Lana, Alto Adige")
       --ha-token T  Home Assistant long-lived token: thermostats and door on the weather page
+      --speaker NAME=URL  A speaker Home Assistant doesn't see, for the Casa now-playing card
+                    (a ytm-cast-receiver, e.g. "Kenwood Stereo=http://musicbox.local:8098").
+                    Repeatable; replaces the saved list. Kept if omitted.
   -h, --help        Show this help
 
 Examples:
@@ -30,6 +33,7 @@ HELP
 
 ALBUM_URL=""
 HA_TOKEN=""
+SPEAKERS=()
 LAT="46.61"
 LON="11.16"
 PLACE="Lana, Alto Adige"
@@ -42,6 +46,7 @@ while [ $# -gt 0 ]; do
     --lon) LON="$2"; shift 2 ;;
     --place) PLACE="$2"; shift 2 ;;
     --ha-token) HA_TOKEN="$2"; shift 2 ;;
+    --speaker) SPEAKERS+=("$2"); shift 2 ;;
     *) break ;;
   esac
 done
@@ -126,6 +131,10 @@ fi
 if [ -n "$HA_TOKEN" ]; then
   printf '%s\n' "$HA_TOKEN" | run_remote "umask 077; cat > ${HOME_PI}/.config/tvbox/ha-token"
   echo "   Home Assistant token saved."
+fi
+if [ ${#SPEAKERS[@]} -gt 0 ]; then
+  printf '%s\n' "${SPEAKERS[@]}" | run_remote "cat > ${HOME_PI}/.config/tvbox/speakers"
+  echo "   Speakers saved: ${SPEAKERS[*]}"
 fi
 run_remote "${USER_ENV}; systemctl --user daemon-reload && systemctl --user enable tvbox-web.service >/dev/null 2>&1 && systemctl --user restart tvbox-web.service && sleep 1 && systemctl --user is-active tvbox-web.service"
 
