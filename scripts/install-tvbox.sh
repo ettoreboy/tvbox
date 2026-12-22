@@ -21,7 +21,7 @@ Options:
       --place NAME  Place name shown on the weather page (default: "Lana, Alto Adige")
       --ha-token T  Home Assistant long-lived token: thermostats and door on the weather page
       --speaker NAME=URL  A speaker Home Assistant doesn't see, for the Casa now-playing card
-                    (a ytm-cast-receiver, e.g. "Kenwood Stereo=http://musicbox.local:8098").
+                    (anything serving /api/now-playing, e.g. "Kenwood Stereo=http://musicbox.local:8096").
                     Repeatable; replaces the saved list. Kept if omitted.
   -h, --help        Show this help
 
